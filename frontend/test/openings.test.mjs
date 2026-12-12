@@ -74,14 +74,13 @@ test("solid body: windows and doors are recesses, nothing goes through", async (
   assert.equal(await genusOfBody({winStyle: "six"}), 0);
 });
 
-test("hollow body: a shell open at base and top, each window a hole through it, the door a recess", async () => {
-  const windows = s => layoutOpenings(sanitize(s)).openings.filter(q => q.type === "window").length;
-  const single = {body: "hollow", winStyle: "single"};
-  assert.equal(await genusOfBody({...single, winFront: 0, winBack: 0, winLeft: 0, winRight: 0}), 1, "a tube without windows");
-  assert.equal(await genusOfBody(single), 1 + windows(single));
-  // a bar down the middle splits each hole in two
-  const two = {body: "hollow", winStyle: "two"};
-  assert.equal(await genusOfBody(two), 1 + 2 * windows(two));
+test("hollow body: a shell open at base and top, with a hole through it for each window and the door", async () => {
+  const holes = s => layoutOpenings(sanitize(s)).openings.length;
+  const none = {body: "hollow", winFront: 0, winBack: 0, winLeft: 0, winRight: 0};
+  assert.equal(await genusOfBody({...none, door: false}), 1, "a tube without openings");
+  assert.equal(await genusOfBody(none), 2, "and a door");
+  // (the glazing bars are on the inserts, so the panes don't change the body)
+  assert.equal(await genusOfBody({body: "hollow", winStyle: "six"}), 1 + holes({}));
 });
 
 test("houses with openings are closed solids, solid or hollow, at different scales", async () => {

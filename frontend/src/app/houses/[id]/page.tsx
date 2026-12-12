@@ -79,12 +79,13 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   useEffect(() => {
     if (!p) return;
     const n = ++build.current;
-    previewMeshes(p, { scale: printer.scale, view }).then(list => {
+    previewMeshes(p, { scale: printer.scale, view, fit: printer.fit }).then(list => {
       if (n !== build.current) return;
       setMeshes(list);
-      setSizes(list.map(({ name, size }) => ({ name, size })));
+      // (the house view lists the house's size; the parts view each part, the inserts with how many to print)
+      setSizes(list.filter(m => view === "parts" || m.name === "house").map(({ name, size }) => ({ name, size })));
     }).catch(e => { setStatus(`The model could not be built: ${e.message}`); setBad(true); });
-  }, [p, printer.scale, view]);
+  }, [p, printer.scale, printer.fit, view]);
 
   const save = useCallback(async () => {
     const change = pending.current;
@@ -128,16 +129,16 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
     if (!p) return;
     setBusy(whole ? "whole" : "parts");
     try {
-      const base = slug(name);
+      const base = slug(name), zip = new JSZip(), opts = { scale: printer.scale, bed: printer.bed, fit: printer.fit };
+      const { parts } = await exportParts(p, opts);
       if (whole) {
-        const { stl } = await exportStl(p, { scale: printer.scale });
-        download(`${base}.stl`, new Blob([stl], { type: "model/stl" }));
+        // the house in one piece, and its window and door inserts, which are always printed apart
+        zip.file(`${base}.stl`, (await exportStl(p, opts)).stl);
+        for (const part of parts.filter(x => /^(window|door)-/.test(x.name))) zip.file(`${base}-${part.name}.stl`, part.stl);
       } else {
-        const { parts } = await exportParts(p, { scale: printer.scale, bed: printer.bed });
-        const zip = new JSZip();
         for (const part of parts) zip.file(`${base}-${part.name}.stl`, part.stl);
-        download(`${base}-parts.zip`, await zip.generateAsync({ type: "blob" }));
       }
+      download(`${base}-${whole ? "one-piece" : "parts"}.zip`, await zip.generateAsync({ type: "blob" }));
     } catch (e) {
       setStatus(`Export failed: ${e instanceof Error ? e.message : e}`);
       setBad(true);
@@ -161,7 +162,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
           onChange={e => { setName(e.target.value); if (e.target.value.trim()) change({ name: e.target.value }); }} />
         <span className={`status${bad ? " bad" : ""}`} role="status">{status}</span>
         <button className="primary" disabled={!p || !!busy} onClick={() => exportFiles(false)}>{busy === "parts" ? "Exporting…" : "Download parts (.zip)"}</button>
-        <button disabled={!p || !!busy} onClick={() => exportFiles(true)}>{busy === "whole" ? "Exporting…" : "One piece (.stl)"}</button>
+        <button disabled={!p || !!busy} onClick={() => exportFiles(true)}>{busy === "whole" ? "Exporting…" : "One piece (.zip)"}</button>
       </div>
       {!house || !p ? <p className="loading">{bad ? status : "Loading…"}</p> : (
         <div className="ed">

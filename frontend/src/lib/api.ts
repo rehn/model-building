@@ -34,6 +34,8 @@ export interface UserSettings {
   bed?: [number, number];
   /** The scale they print at, 87 for 1:87. */
   scale?: number;
+  /** Room between a window or door insert and its opening, on each side (mm). */
+  fit?: number;
 }
 
 export class ApiError extends Error {
