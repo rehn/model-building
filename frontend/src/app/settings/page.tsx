@@ -54,6 +54,11 @@ export default function SettingsPage() {
           <input type="text" inputMode="decimal" defaultValue={p.fit} onChange={e => { const v = Number(e.target.value); if (e.target.value !== "" && v >= 0 && v <= 1) save({ ...p, fit: v }); }} />
         </label>
         <p className="hint">The windows and the door are printed apart and pushed into their openings. Make it larger if they are too tight.</p>
+        <label className="field check" style={{ marginTop: 14 }}>
+          <input type="checkbox" checked={p.supports} onChange={e => save({ ...p, supports: e.target.checked })} />
+          <span>Breakaway supports in the window and door holes of a hollow house</span>
+        </label>
+        <p className="hint">Thin ribs under the top of each hole, a layer short of it, so the top prints cleanly. Snap them out before the windows go in.</p>
         <label className="stack">Scale
           <select value={p.scale} onChange={e => save({ ...p, scale: Number(e.target.value) })}>
             {SCALES.map(s => <option key={s.scale} value={s.scale}>{s.name}</option>)}

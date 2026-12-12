@@ -79,13 +79,13 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   useEffect(() => {
     if (!p) return;
     const n = ++build.current;
-    previewMeshes(p, { scale: printer.scale, view, fit: printer.fit }).then(list => {
+    previewMeshes(p, { scale: printer.scale, view, fit: printer.fit, supports: printer.supports }).then(list => {
       if (n !== build.current) return;
       setMeshes(list);
       // (the house view lists the house's size; the parts view each part, the inserts with how many to print)
       setSizes(list.filter(m => view === "parts" || m.name === "house").map(({ name, size }) => ({ name, size })));
     }).catch(e => { setStatus(`The model could not be built: ${e.message}`); setBad(true); });
-  }, [p, printer.scale, printer.fit, view]);
+  }, [p, printer.scale, printer.fit, printer.supports, view]);
 
   const save = useCallback(async () => {
     const change = pending.current;
@@ -129,7 +129,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
     if (!p) return;
     setBusy(whole ? "whole" : "parts");
     try {
-      const base = slug(name), zip = new JSZip(), opts = { scale: printer.scale, bed: printer.bed, fit: printer.fit };
+      const base = slug(name), zip = new JSZip(), opts = { scale: printer.scale, bed: printer.bed, fit: printer.fit, supports: printer.supports };
       const { parts } = await exportParts(p, opts);
       if (whole) {
         // the house in one piece, and its window and door inserts, which are always printed apart

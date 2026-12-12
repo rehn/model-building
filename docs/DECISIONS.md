@@ -4,6 +4,7 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | Breakaway supports only in the holes of a hollow body (ribs 0.8 mm thick, about 4 mm apart, 0.2 mm under the hole's top), on by default, a printer setting; recesses in a solid body and the glazing rebates get none | A hole's top is a bridge as wide as the window (up to 27 mm for a garage door at 1:87); a recess's top reaches 1.7 mm in and is held on three sides, a rebate's 0.8 mm |
 | 2026-12-12 | In a hollow body the door is a hole through the wall like the windows; its insert's solid leaf closes it. Replaces the recessed door of a hollow body | The insert keeps the light in; a hole lets it sit as deep as the wall |
 | 2026-12-12 | Windows and doors are always inserts printed apart (frame, sill and glazing bars; door frame and leaf), one STL per kind and size with the count in its name; the wall only has an opening for them. Replaces frames and sills on the wall | To paint them or print them in another colour |
 | 2026-12-12 | The fit between an insert and its opening is a printer setting, default 0.2 mm on each side; the insert's frame reaches past the gap | Printers differ in how tight a fit they print |
