@@ -1,0 +1,15 @@
+{
+  "name": "model-building-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.mjs\"",
+    "stl": "node scripts/export-stl.mjs"
+  },
+  "dependencies": {
+    "manifold-3d": "3.5.5"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

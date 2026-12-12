@@ -149,7 +149,7 @@ Relief textures are made per wall and roof plane in that plane's own 2D coordina
 
 Each milestone ends with something you can print; the order puts the riskiest part, a reliably manifold solid, first.
 
-1. **M1 Solid box with a roof.** Core module with settings and `sanitize()`, main body, plinth, gable and hip roof, binary STL export, manifold tests. No UI beyond a JSON textarea. Print one at 1:87.
+1. **M1 Solid box with a roof.** Core module with settings and `sanitize()`, main body, plinth, gable and hip roof, binary STL export, manifold tests. No UI: a command line writes the STL from a JSON file. Print one at 1:87.
 2. **M2 Editor.** Settings panel, three.js preview, presets, the Go API copied from building-creator-fs25 (accounts, invites, saved houses), autosave.
 3. **M3 Openings.** Windows and doors as recesses with frames, auto-spread, minimum-feature checks with warnings.
 4. **M4 Extensions.** Wings with valley and eave joins, flat and lean-to roofs, chimney.

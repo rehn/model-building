@@ -4,6 +4,8 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | M1 exports from the command line (`npm run stl -- house.json`) instead of a JSON textarea page | A page needs the web app, which M2 sets up anyway; the command line gives the same printable STL now |
+| 2026-12-12 | manifold-3d pinned to 3.5.5, not 4.0.0 | 4.0.0 was three days old; take a release that has been out a while and upgrade on purpose |
 | 2026-12-12 | Facades and roof get surface textures (boards, logs, brick, tiles, sheet metal) modelled as relief, so they show on the print; milestone M5 | Wanted on the printed model; STL carries no colour or image textures |
 | 2026-12-12 | The solid is built in the browser with manifold-3d (WASM); the Go API only stores accounts and houses | Instant preview, preview and export are the same mesh, no mature CSG library in Go. The server can run the same core in Node later if other programs need STL from the API |
 | 2026-12-12 | Accounts and a Go API, as in building-creator-fs25 | Houses saved per account |
