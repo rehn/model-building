@@ -27,6 +27,27 @@ export const SECTIONS: { title: string; controls: Control[] }[] = [
     { k: "roofPitch", label: "Pitch", kind: "range", step: 1, unit: "°" },
     { k: "overhang", label: "Overhang", kind: "range", step: 0.05, unit: " m" },
   ] },
+  { title: "Windows", controls: [
+    { k: "winFront", label: "Front, per floor", kind: "range", step: 1, unit: "" },
+    { k: "winBack", label: "Back, per floor", kind: "range", step: 1, unit: "" },
+    { k: "winLeft", label: "Left side, per floor", kind: "range", step: 1, unit: "" },
+    { k: "winRight", label: "Right side, per floor", kind: "range", step: 1, unit: "" },
+    { k: "winW", label: "Width", kind: "range", step: 0.05, unit: " m" },
+    { k: "winH", label: "Height", kind: "range", step: 0.05, unit: " m" },
+    { k: "sill", label: "Sill height above the floor", kind: "range", step: 0.05, unit: " m" },
+    { k: "winStyle", label: "Panes", kind: "choice", options: [["single", "One"], ["two", "Two"], ["six", "Six"]] },
+  ] },
+  { title: "Door", controls: [
+    { k: "door", label: "A door", kind: "check" },
+    { k: "doorWall", label: "Wall", kind: "choice", options: [["front", "Front"], ["back", "Back"], ["left", "Left"], ["right", "Right"]], when: p => !!p.door },
+    { k: "doorPos", label: "Place along the wall (-1 left, 1 right)", kind: "range", step: 0.05, unit: "", when: p => !!p.door },
+    { k: "doorW", label: "Width", kind: "range", step: 0.05, unit: " m", when: p => !!p.door },
+    { k: "doorH", label: "Height", kind: "range", step: 0.05, unit: " m", when: p => !!p.door },
+  ] },
+  { title: "Body", controls: [
+    { k: "body", label: "Body", kind: "choice", options: [["solid", "Solid (ornament)"], ["hollow", "Hollow (to light)"]] },
+    { k: "shell", label: "Wall thickness in the print", kind: "range", step: 0.1, unit: " mm", when: p => p.body === "hollow" },
+  ] },
 ];
 
 /** [min, max] of a number setting; a setting where 0 means "as the ground floor" slides down to 0. */

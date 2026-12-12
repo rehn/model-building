@@ -4,7 +4,7 @@ import { printModel, printParts, fitsBed, DEFAULT_SCALE, DEFAULT_BED } from "./h
 import { meshToStl } from "./stl.mjs";
 
 export { DEFAULTS, FIELDS, sanitize, floorsOf, wallTop } from "./settings.mjs";
-export { houseSolid, printModel, printParts, fitsBed, roofPoints, DEFAULT_SCALE, DEFAULT_BED, MIN_FEATURE_MM, PLINTH_OUT, ROOF_T } from "./house.mjs";
+export { houseSolid, printModel, printParts, fitsBed, houseWarnings, roofPoints, DEFAULT_SCALE, DEFAULT_BED, MIN_FEATURE_MM, PLINTH_OUT, ROOF_T } from "./house.mjs";
 export { meshToStl, readStl } from "./stl.mjs";
 export { PRESETS } from "./presets.mjs";
 
