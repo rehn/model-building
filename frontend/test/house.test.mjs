@@ -71,3 +71,11 @@ test("random settings always give a closed solid", async () => {
     solidOk(`case ${i} at 1:${scale} ${JSON.stringify(settings)}`, await exportStl(settings, {scale}));
   }
 });
+
+test("presets are closed solids, in one piece and in parts", async () => {
+  const {PRESETS, exportParts} = await import("../src/core/index.mjs");
+  for (const {name, settings} of PRESETS) {
+    solidOk(name, await exportStl(settings));
+    for (const part of (await exportParts(settings)).parts) solidOk(`${name}, ${part.name}`, part);
+  }
+});
