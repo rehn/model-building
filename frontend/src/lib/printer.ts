@@ -15,12 +15,13 @@ export const SCALES: { name: string; scale: number }[] = [
   { name: "1:100", scale: 100 },
 ];
 
-export interface Printer { bed: [number, number]; scale: number; fit: number }
+export interface Printer { bed: [number, number]; scale: number; fit: number; supports: boolean }
 
-const DEFAULT: Printer = { bed: [220, 220], scale: 87, fit: 0.2 };
+const DEFAULT: Printer = { bed: [220, 220], scale: 87, fit: 0.2, supports: true };
 
 export function printerOf(s: UserSettings | null | undefined): Printer {
   const ok = (n: unknown, lo: number, hi: number) => typeof n === "number" && Number.isFinite(n) && n >= lo && n <= hi;
   const bed = Array.isArray(s?.bed) && s.bed.length === 2 && s.bed.every(n => ok(n, 50, 1000)) ? s.bed : DEFAULT.bed;
-  return { bed: [bed[0], bed[1]], scale: ok(s?.scale, 1, 1000) ? s!.scale! : DEFAULT.scale, fit: ok(s?.fit, 0, 1) ? s!.fit! : DEFAULT.fit };
+  return { bed: [bed[0], bed[1]], scale: ok(s?.scale, 1, 1000) ? s!.scale! : DEFAULT.scale, fit: ok(s?.fit, 0, 1) ? s!.fit! : DEFAULT.fit,
+    supports: typeof s?.supports === "boolean" ? s.supports : DEFAULT.supports };
 }

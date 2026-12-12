@@ -81,6 +81,7 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F14 | Surface textures in relief on facades and roof (see Surface textures below) | Later |
 | F15 | Export in parts that print without support: the body (walls, plinth, attic) standing, and one slab per roof face (2 for gable, 4 for hip) lying on its underside, outside up; the whole house in one piece as an option | MVP |
 | F19 | Build plate size (x × y mm) chosen in the settings, default 220 × 220; a part larger than the plate is warned about | MVP |
+| F21 | Breakaway supports in the window and door holes of a hollow body: thin ribs (0.8 mm, about 4 mm apart) standing on each hole's foot and stopping one layer (0.2 mm) under its top; on by default, a printer setting | MVP |
 | F16 | Body solid (ornament) or hollow (lighting). Hollow: a shell of a chosen wall thickness in print mm (default 2.0, at least 1.2 so light does not shine through the wall), open at the base and at the top so an LED fits inside and cables run out through the base; the roof rests on the wall tops | MVP |
 | F17 | 3MF export (one file, several parts) | Later |
 | F18 | Shareable link to a house | Later |

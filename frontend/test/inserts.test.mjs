@@ -32,7 +32,8 @@ test("each insert fits its opening without touching the wall, solid and hollow",
   const M = await loadManifold();
   for (const settings of [{}, {body: "hollow"}, {body: "hollow", shell: 1.2, winStyle: "six"}, {floors: 1, halfStorey: true, roofPitch: 45}]) {
     for (const scale of [45, 87, 160]) {
-      const house = printModel(M, settings, {scale}), placed = placedInserts(M, settings, {scale});
+      // (as put together: the supports are broken out before the inserts go in)
+      const house = printModel(M, settings, {scale, supports: false}), placed = placedInserts(M, settings, {scale});
       assert.equal(placed.length, layoutOpenings(sanitize(settings)).openings.length);
       const {openings} = layoutOpenings(sanitize(settings));
       placed.forEach(({type, solid}, i) => {

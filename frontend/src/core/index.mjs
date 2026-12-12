@@ -16,8 +16,8 @@ export function loadManifold(options) {
 
 /** The house in one piece as binary STL bytes, with what a caller shows about it (mm). Its windows and door are
  * printed apart (the inserts of exportParts). */
-export async function exportStl(settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT} = {}) {
-  const M = await loadManifold(), m = printModel(M, settings, {scale, fit});
+export async function exportStl(settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT, supports = true} = {}) {
+  const M = await loadManifold(), m = printModel(M, settings, {scale, fit, supports});
   try {
     const status = m.status();
     if (status !== "NoError") throw new Error(`the solid is not valid: ${status}`);
@@ -32,10 +32,11 @@ export async function exportStl(settings, {scale = DEFAULT_SCALE, fit = DEFAULT_
 /**
  * The house as parts that print without support: [{name, count, stl, triangles, volume, size}] (count: how many to
  * print, more than one for the window inserts), and warnings for parts larger than the build plate `bed` ([x, y] mm).
- * `fit` is the room between an insert and its opening (mm).
+ * `fit` is the room between an insert and its opening (mm); `supports` false leaves out the breakaway supports in
+ * the openings of a hollow body.
  */
-export async function exportParts(settings, {scale = DEFAULT_SCALE, bed = DEFAULT_BED, fit = DEFAULT_FIT} = {}) {
-  const M = await loadManifold(), parts = printParts(M, settings, {scale, fit}), out = [], warnings = [];
+export async function exportParts(settings, {scale = DEFAULT_SCALE, bed = DEFAULT_BED, fit = DEFAULT_FIT, supports = true} = {}) {
+  const M = await loadManifold(), parts = printParts(M, settings, {scale, fit, supports}), out = [], warnings = [];
   try {
     for (const {name, count, solid} of parts) {
       const status = solid.status();
@@ -56,7 +57,7 @@ export const PART_GAP = 10;
  * named "house", "window" and "door"), or its print parts side by side along x as they lie on the plate ("parts").
  * [{name, positions (Float32Array, three corners per triangle), size}]
  */
-export async function previewMeshes(settings, {scale = DEFAULT_SCALE, view = "house", fit = DEFAULT_FIT} = {}) {
+export async function previewMeshes(settings, {scale = DEFAULT_SCALE, view = "house", fit = DEFAULT_FIT, supports = true} = {}) {
   const M = await loadManifold(), soup = m => {
     const {vertProperties: v, triVerts: t, numProp} = m.getMesh(), out = new Float32Array(t.length * 3);
     for (let i = 0; i < t.length; i++) for (let j = 0; j < 3; j++) out[3 * i + j] = v[t[i] * numProp + j];
@@ -64,12 +65,13 @@ export async function previewMeshes(settings, {scale = DEFAULT_SCALE, view = "ho
   };
   const size = m => { const b = m.boundingBox(); return [0, 1, 2].map(i => b.max[i] - b.min[i]); };
   if (view !== "parts") {
-    const m = printModel(M, settings, {scale, fit}), inserts = placedInserts(M, settings, {scale, fit});
+    // (the house as it stands, put together: its inserts are where the supports were)
+    const m = printModel(M, settings, {scale, fit, supports: false}), inserts = placedInserts(M, settings, {scale, fit});
     try {
       return [{name: "house", positions: soup(m), size: size(m)}, ...inserts.map(({type, solid}) => ({name: type, positions: soup(solid), size: size(solid)}))];
     } finally { m.delete(); for (const {solid} of inserts) solid.delete(); }
   }
-  const parts = printParts(M, settings, {scale, fit}), out = [];
+  const parts = printParts(M, settings, {scale, fit, supports}), out = [];
   const total = parts.reduce((a, p) => a + size(p.solid)[0], 0) + PART_GAP * (parts.length - 1);
   let x = -total / 2;
   for (const {name, solid} of parts) {

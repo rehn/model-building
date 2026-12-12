@@ -36,6 +36,8 @@ export interface UserSettings {
   scale?: number;
   /** Room between a window or door insert and its opening, on each side (mm). */
   fit?: number;
+  /** Breakaway supports in the window and door holes of a hollow body. */
+  supports?: boolean;
 }
 
 export class ApiError extends Error {
