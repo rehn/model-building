@@ -1,11 +1,14 @@
 // Parts for printing without support: the body stands on its footprint, each roof face lies flat on its underside,
-// every part is a closed solid, and together they are exactly the whole house.
+// every part is a closed solid, and the body and roof together are exactly the whole house (windows and doors are
+// inserts of their own: test/inserts.test.mjs).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exportParts, exportStl, readStl, sanitize, wallTop, roofPoints, fitsBed, PLINTH_OUT, ROOF_T, FIELDS } from "../src/core/index.mjs";
 import { inspect, rng } from "./check.mjs";
 
 const FLAT = 1e-4;
+const isInsert = name => /^(window|door)-/.test(name);
+const shell = byName => Object.keys(byName).filter(n => !isInsert(n)).sort();
 
 /** Checks every part; returns {byName: {name: inspect()}, volume: sum}. */
 async function checkParts(label, settings, scale = 87) {
@@ -18,7 +21,7 @@ async function checkParts(label, settings, scale = 87) {
     assert.ok(s.volume > 0, `${name}: normals point out`);
     assert.equal(s.minZ, 0, `${name}: stands on z = 0`);
     byName[part.name] = {...s, size: part.size};
-    volume += part.volume;
+    if (!isInsert(part.name)) volume += part.volume;
   }
   const whole = await exportStl(settings, {scale});
   assert.ok(Math.abs(volume - whole.volume) / whole.volume < 1e-3, `${label}: parts ${volume} mm³ make the whole house ${whole.volume} mm³`);
@@ -26,13 +29,13 @@ async function checkParts(label, settings, scale = 87) {
 }
 
 test("gable roof: body and two roof halves, front and back, or left and right when the ridge runs front to back", async () => {
-  assert.deepEqual(Object.keys((await checkParts("gable", {})).byName).sort(), ["body", "roof-back", "roof-front"]);
-  assert.deepEqual(Object.keys((await checkParts("gable, ridge depth", {ridge: "depth"})).byName).sort(), ["body", "roof-left", "roof-right"]);
+  assert.deepEqual(shell((await checkParts("gable", {})).byName), ["body", "roof-back", "roof-front"]);
+  assert.deepEqual(shell((await checkParts("gable, ridge depth", {ridge: "depth"})).byName), ["body", "roof-left", "roof-right"]);
 });
 
 test("hip roof: body and four roof faces, also when it is a pyramid", async () => {
   for (const settings of [{roofType: "hip"}, {roofType: "hip", width: 8, depth: 8}, {roofType: "hip", width: 6, depth: 12}])
-    assert.deepEqual(Object.keys((await checkParts(JSON.stringify(settings), settings)).byName).sort(), ["body", "roof-back", "roof-front", "roof-left", "roof-right"]);
+    assert.deepEqual(shell((await checkParts(JSON.stringify(settings), settings)).byName), ["body", "roof-back", "roof-front", "roof-left", "roof-right"]);
 });
 
 test("the body stands on its whole footprint and ends at the roof's underside", async () => {
@@ -78,10 +81,12 @@ test("random settings always give closed parts that make the whole house", async
 
 test("preview: the house as one mesh, or its parts side by side without touching", async () => {
   const {previewMeshes, PART_GAP} = await import("../src/core/index.mjs");
-  const [house] = await previewMeshes({}, {view: "house"});
+  const [house, ...inserts] = await previewMeshes({}, {view: "house"});
   assert.ok(house.positions.length > 0 && house.positions.length % 9 === 0);
+  assert.equal(house.name, "house");
+  assert.deepEqual([...new Set(inserts.map(i => i.name))].sort(), ["door", "window"]);
   const parts = await previewMeshes({roofType: "hip"}, {view: "parts"});
-  assert.equal(parts.length, 5);
+  assert.equal(parts.filter(p => !isInsert(p.name)).length, 5);
   const spans = parts.map(p => { const xs = p.positions.filter((_, i) => i % 3 === 0); return [Math.min(...xs), Math.max(...xs)]; });
   for (let i = 1; i < spans.length; i++) assert.ok(spans[i][0] - spans[i - 1][1] >= PART_GAP - 1e-3, `gap before part ${i}`);
 });

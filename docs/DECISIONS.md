@@ -4,6 +4,10 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | In a hollow body the door is a hole through the wall like the windows; its insert's solid leaf closes it. Replaces the recessed door of a hollow body | The insert keeps the light in; a hole lets it sit as deep as the wall |
+| 2026-12-12 | Windows and doors are always inserts printed apart (frame, sill and glazing bars; door frame and leaf), one STL per kind and size with the count in its name; the wall only has an opening for them. Replaces frames and sills on the wall | To paint them or print them in another colour |
+| 2026-12-12 | The fit between an insert and its opening is a printer setting, default 0.2 mm on each side; the insert's frame reaches past the gap | Printers differ in how tight a fit they print |
+| 2026-12-12 | A window insert prints on its front (glazing bars on the plate, so they need no bridging), with the sill in the same plane as the frame; a door insert prints on its back, the leaf set behind the frame | No support, and a clean face where it is seen |
 | 2026-12-12 | Windows and the door come from building-creator-fs25's recipe fields (windows per wall and floor, size, sill, panes; one door with wall, place and size), spread along the walls by its `genRow` logic; single windows can't be moved by hand yet (F20) | Gets lit, printable houses soon; the opening list underneath can take hand-placed windows later |
 | 2026-12-12 | In a hollow body windows go through the wall with a 0.8 mm rebate inside for a clear sheet; the door stays a recess | A door hole would let light out where no window is |
 | 2026-12-12 | Frames, sills and glazing bars stand out at least 0.4 mm; glazing bars thinner than 0.4 mm at the chosen scale are left out, with a warning | What a 0.4 mm nozzle prints |

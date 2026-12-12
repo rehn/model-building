@@ -71,7 +71,7 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F5 | Chimney: position and size, as a solid through the roof | MVP |
 | F6 | Windows per wall and floor, spread along the wall clear of the door (count, width, height, sill, panes), gable windows in a half storey where they fit; one door with its wall, place and size | MVP |
 | F20 | Moving and sizing single windows and adding more doors | Later |
-| F7 | Openings with frame and sill in relief: in a solid body recesses (default 0.15 m deep at full scale), in a hollow body through-holes with a rebate inside for glazing (clear sheet glued from inside); optional glazing bars | MVP |
+| F7 | Windows and doors are inserts printed apart, to paint or print in another colour, one STL per kind and size with how many to print in its name. A window insert (frame, sill, glazing bars) prints on its front, a door insert (frame and leaf) on its back. The wall has an opening the size of the insert plus a fit (default 0.2 mm each side, a printer setting): a recess in a solid body, a hole in a hollow one with a rebate inside each window for a clear sheet | MVP |
 | F8 | Extensions: up to 4 wings (L, T, U, Z) with own size, floors and pitch; valley or eave join as in `wingsOf()` | MVP |
 | F9 | Presets: at least 4 (villa 1½-plan, red farmhouse, bungalow with hip roof, garage) | MVP |
 | F10 | Live 3D preview with orbit, and a print-scale size readout in mm | MVP |
@@ -106,7 +106,7 @@ Facades and roof get a texture built as relief in the solid, so it shows on the 
 - A texture is set for the whole facade, split into a lower and an upper part if wanted (as `wallSplit` in building-creator-fs25), and can be overridden per wall and per extension.
 - Texture size is adjustable (board width, batten width, tile course), with the ranges from building-creator-fs25 (`panelSpacing`, `battenWidth`).
 - Relief depth 0.2 to 1.0 mm in print, default 0.4 mm. Grooves and ridges narrower than 0.4 mm are widened or left out, with a warning that names the texture.
-- Window and door recesses cut through the relief; frames sit on top of it. Corners get a smooth corner board, so relief from two walls never meets.
+- Window and door openings cut through the relief; the inserts' frames sit on top of it. Corners get a smooth corner board, so relief from two walls never meets.
 - Roof relief is on the upper side only; courses and seams run square to the eave, and the eave and gable edges stay smooth.
 - The preview shows the same relief geometry as the export.
 
@@ -117,7 +117,7 @@ The export must be a valid solid every time; a nice preview with a broken STL is
 - **Manifold.** Every exported mesh is closed, 2-manifold, consistently wound (outward normals), with no self-intersections and no zero-area triangles. Checked in tests for every preset and for randomised settings.
 - **One body.** Walls, roof, wings, chimney and frames are unioned into one solid (or one per part when exporting in parts).
 - **Printable on FDM.** Minimum feature sizes for a 0.4 mm nozzle: 0.8 mm for walls and roof edges, 0.4 mm for relief. Settings that fall under it at the chosen scale are thickened, or dropped with a visible warning (e.g. glazing bars at 1:200).
-- **No supports.** Every part stands or lies on z = 0 on a whole flat face, with no overhang that needs support: the body stands on its footprint, roof faces lie on their undersides.
+- **No supports.** Every part stands or lies on z = 0 on a whole flat face, with no overhang that needs support: the body stands on its footprint, roof faces lie on their undersides; window and door inserts lie on their front or back.
 - **Units.** STL in millimetres, z up, origin at the footprint's centre.
 - **Size.** Under 20 MB for the largest house at 1:87; under 2 s to regenerate the solid after a change on a mid-range laptop (5 s with relief textures).
 - **Client-side.** The editor and the export run in the browser; the Go API stores accounts and houses, so editing and exporting need no round trip.

@@ -50,6 +50,10 @@ export default function SettingsPage() {
             <input type="text" inputMode="numeric" value={p.bed[1]} onChange={e => save({ ...p, bed: [p.bed[0], Number(e.target.value) || 0] })} />
           </label>
         </div>
+        <label className="stack">Fit of windows and doors: room on each side (mm)
+          <input type="text" inputMode="decimal" defaultValue={p.fit} onChange={e => { const v = Number(e.target.value); if (e.target.value !== "" && v >= 0 && v <= 1) save({ ...p, fit: v }); }} />
+        </label>
+        <p className="hint">The windows and the door are printed apart and pushed into their openings. Make it larger if they are too tight.</p>
         <label className="stack">Scale
           <select value={p.scale} onChange={e => save({ ...p, scale: Number(e.target.value) })}>
             {SCALES.map(s => <option key={s.scale} value={s.scale}>{s.name}</option>)}

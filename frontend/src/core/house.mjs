@@ -13,7 +13,7 @@ export const DEFAULT_SCALE = 87;
 /** The narrowest relief (frames, glazing bars) a 0.4 mm nozzle prints (mm). */
 export const MIN_RELIEF_MM = 0.4;
 /** Openings at full scale (m): how far a window or door is set into a solid wall, the frame's width and how far it
- * stands out, the sill under a window, and a glazing bar's width. */
+ * stands out, the sill under a window, and a glazing bar's width (each at least what prints, see insertSizes). */
 export const RECESS = 0.15, FRAME = 0.08, RELIEF = 0.04, SILL_OUT = 0.04, SILL_H = 0.05, BAR = 0.05;
 /** The rebate inside a hollow body's window, for a clear sheet: its width round the hole and depth (print mm). */
 export const REBATE_MM = 0.8;
@@ -21,6 +21,8 @@ export const REBATE_MM = 0.8;
 const OVERLAP = 0.002;
 /** Build plate of a common FDM printer (mm), used when none is given. */
 export const DEFAULT_BED = [220, 220];
+/** Room between a window or door insert and its opening, on each side (print mm). */
+export const DEFAULT_FIT = 0.2;
 
 /**
  * Corner points of the roof's outer volume: a gable or hip roof over the footprint grown by the overhang,
@@ -43,7 +45,7 @@ export function roofPoints(p, top, t) {
 }
 
 // The volumes both the whole house and its parts are made from. `keep` collects what is to be deleted.
-function volumes(M, p, scale, keep) {
+function volumes(M, p, scale, fit, keep) {
   const {Manifold} = M;
   const box = (x0, y0, z0, x1, y1, z1) => keep(Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]));
   const W = p.width / 2, D = p.depth / 2, top = wallTop(p);
@@ -62,52 +64,102 @@ function volumes(M, p, scale, keep) {
     const e = p.shell * scale / 1000;
     body = keep(body.subtract(box(-W + e, -D + e, -1, W - e, D - e, roof.zRidge + 1)));
   }
-  const {cut, add} = openingVolumes(M, p, scale, keep);
+  const cut = openingCuts(M, p, scale, fit, keep);
   if (cut.length) body = keep(body.subtract(keep(Manifold.union(cut))));
-  if (add.length) body = keep(Manifold.union([body, ...add]));
   return {roof, outer, under, body};
 }
 
+/** Sizes of the window and door inserts at this scale (m), and the fit between an insert and its opening. */
+function insertSizes(p, scale, fit) {
+  const mm = x => x * scale / 1000, e = mm(p.shell), hollow = p.body === "hollow";
+  const rd = Math.min(mm(REBATE_MM), e - mm(MIN_FEATURE_MM));
+  const c = mm(fit), fw = Math.max(FRAME, mm(MIN_FEATURE_MM)), ft = Math.max(RELIEF, mm(MIN_FEATURE_MM));
+  return {
+    c, fw, ft, rd, e, hollow,
+    // the flange reaches past the opening, over the gap, by at least a nozzle's width
+    lip: c + Math.max(0.03, mm(MIN_RELIEF_MM)),
+    sillOut: Math.max(SILL_OUT, mm(MIN_RELIEF_MM)), sillH: Math.max(SILL_H, mm(MIN_FEATURE_MM)),
+    leaf: Math.max(RELIEF, mm(MIN_RELIEF_MM)),
+    bars: mm(MIN_RELIEF_MM) <= BAR,
+    // how far the insert goes into the wall: in front of the rebate in a hollow wall, through it for a door, short of a recess's back
+    plug: type => hollow ? (type === "window" ? e - rd : e) : Math.min(RECESS - 0.005, Math.max(mm(MIN_FEATURE_MM), RECESS - mm(MIN_RELIEF_MM))),
+  };
+}
+
 /**
- * The volumes that make the windows and doors: `cut` from the body (recesses, holes, glazing rebates) and `add`
- * to it (frames, sills, glazing bars), and what had to be left out. A solid body has recesses; a hollow one has
- * windows through the wall with a rebate inside for a clear sheet, and recessed doors so no light leaks there.
+ * What is cut from the body for the windows and doors: an opening the size of the insert and the fit round it. A solid
+ * body has recesses; a hollow one has holes through the wall, and a rebate inside each window for a clear sheet.
  */
-export function openingVolumes(M, p, scale, keep = m => m) {
-  const {Manifold} = M, mm = x => x * scale / 1000, frames = wallFrames(p), cut = [], add = [];
-  const relief = Math.max(RELIEF, mm(MIN_RELIEF_MM)), fw = Math.max(FRAME, mm(MIN_RELIEF_MM));
-  const hollow = p.body === "hollow", e = mm(p.shell);
-  // a box in a wall's own coordinates: s along it, z up, d out of the wall (0 = its outer face)
+function openingCuts(M, p, scale, fit, keep) {
+  const {Manifold} = M, frames = wallFrames(p), z = insertSizes(p, scale, fit), cut = [];
   const wbox = (wall, s0, s1, z0, z1, d0, d1) => {
     const {o, u, n} = frames[wall], pts = [];
-    for (const s of [s0, s1]) for (const d of [d0, d1]) for (const z of [z0, z1]) pts.push([o[0] + u[0] * s + n[0] * d, o[1] + u[1] * s + n[1] * d, z]);
+    for (const s of [s0, s1]) for (const d of [d0, d1]) for (const h of [z0, z1]) pts.push([o[0] + u[0] * s + n[0] * d, o[1] + u[1] * s + n[1] * d, h]);
     return keep(Manifold.hull(pts));
   };
-  const bars = mm(MIN_RELIEF_MM) <= BAR;
   for (const q of layoutOpenings(p).openings) {
-    const {wall, s0, s1, z0, z1} = q, win = q.type === "window";
-    const deep = hollow ? (win ? e + 0.01 : Math.max(0, Math.min(RECESS, e - mm(MIN_FEATURE_MM)))) : RECESS;
-    if (deep > 0) cut.push(wbox(wall, s0, s1, z0, z1, -deep, 0.01));
-    let back = -deep;
-    if (hollow && win) {
-      const rw = mm(REBATE_MM), rd = Math.min(mm(REBATE_MM), e - mm(MIN_FEATURE_MM));
-      cut.push(wbox(wall, s0 - rw, s1 + rw, z0 - rw, z1 + rw, -e - 0.01, -e + rd));
-      back = -e + rd;
-    }
-    // the frame round the opening (none under a door) and a sill under a window
-    const ring = wbox(wall, s0 - fw, s1 + fw, win ? z0 - fw : z0, z1 + fw, -0.005, relief);
-    add.push(keep(ring.subtract(wbox(wall, s0, s1, z0 - 1, z1, -1, 1))));
-    if (win) add.push(wbox(wall, s0 - fw - SILL_OUT, s1 + fw + SILL_OUT, z0 - fw - SILL_H, z0 - fw, -0.005, 2 * relief));
-    if (win && bars && q.style !== "single") {
-      // bars in front of the glass: at the back of a recess, or through the wall in front of the rebate
-      // (in a hollow wall they start just in front of the rebate: flush with it they would meet it along an edge, which an STL can't keep closed)
-      const d0 = hollow ? back + 0.002 : back - 0.005, d1 = hollow ? 0 : back + relief, mid = (s0 + s1) / 2;
-      add.push(wbox(wall, mid - BAR / 2, mid + BAR / 2, z0 - 0.005, z1 + 0.005, d0, d1));
-      // (the crossing bars sit a little deeper: faces of two bars in one plane can be kept as touching, not joined)
-      if (q.style === "six") for (const z of [z0 + (z1 - z0) / 3, z0 + 2 * (z1 - z0) / 3]) add.push(wbox(wall, s0 - 0.005, s1 + 0.005, z - BAR / 2, z + BAR / 2, d0 + 0.002, d1 - 0.003));
+    const win = q.type === "window", bottom = win ? q.z0 - z.c : q.z0;
+    cut.push(wbox(q.wall, q.s0 - z.c, q.s1 + z.c, bottom, q.z1 + z.c, z.hollow ? -z.e - 0.01 : -RECESS, 0.01));
+    if (z.hollow && win) {
+      const rw = mm2m(REBATE_MM, scale);
+      cut.push(wbox(q.wall, q.s0 - z.c - rw, q.s1 + z.c + rw, bottom - rw, q.z1 + z.c + rw, -z.e - 0.01, -z.e + z.rd));
     }
   }
-  return {cut, add};
+  return cut;
+}
+
+const mm2m = (x, scale) => x * scale / 1000;
+
+/**
+ * One window or door insert in metres, lying as it prints: a window on its front (flange, sill and glazing bars on
+ * the plate, the plug that goes into the wall on top), a door on its back (the leaf on the plate, the frame round it
+ * on top, set forward of the leaf). x runs along the opening's width and y up it, from its lower left corner.
+ */
+function insertSolid(M, q, z, keep) {
+  const {Manifold, CrossSection} = M, w = q.s1 - q.s0, h = q.z1 - q.z0, plug = z.plug(q.type);
+  const rect = (x0, y0, x1, y1) => keep(CrossSection.square([x1 - x0, y1 - y0]).translate([x0, y0]));
+  const slab = (cs, z0, z1) => keep(keep(Manifold.extrude(cs, z1 - z0)).translate([0, 0, z0]));
+  if (q.type === "door") {
+    // the frame's legs start a hair above the threshold, so no face of theirs lies in the plane of the leaf's foot
+    const frame = keep(rect(-z.lip, 0.001, w + z.lip, h + z.lip).subtract(rect(z.fw, -1, w - z.fw, h - z.fw)));
+    return keep(Manifold.union([slab(rect(0, 0, w, h), 0, plug + z.ft - z.leaf), slab(frame, plug, plug + z.ft)]));
+  }
+  const face = keep(rect(-z.lip, -z.lip, w + z.lip, h + z.lip).add(rect(-z.lip - z.sillOut, -z.lip - z.sillH, w + z.lip + z.sillOut, -z.lip + 0.001)));
+  // the plug starts inside the flange, so the two share no face
+  const solid = keep(Manifold.union([slab(face, 0, z.ft), slab(rect(0, 0, w, h), z.ft / 2, z.ft + plug)]));
+  // the panes are cut through it all at once; what stays between them is the glazing bars
+  const x0 = z.fw, x1 = w - z.fw, y0 = z.fw, y1 = h - z.fw, b = BAR / 2, mx = (x0 + x1) / 2;
+  const cols = !z.bars || q.style === "single" ? [[x0, x1]] : [[x0, mx - b], [mx + b, x1]];
+  const rows = z.bars && q.style === "six" ? [[y0, y0 + (y1 - y0) / 3 - b], [y0 + (y1 - y0) / 3 + b, y0 + 2 * (y1 - y0) / 3 - b], [y0 + 2 * (y1 - y0) / 3 + b, y1]] : [[y0, y1]];
+  const panes = cols.flatMap(([a, c]) => rows.map(([d, e]) => slab(rect(a, d, c, e), -1, z.ft + plug + 1)));
+  return keep(solid.subtract(keep(Manifold.union(panes))));
+}
+
+/**
+ * The column-major matrix that puts an insert from insertSolid into its opening in the wall. A window lies on its
+ * front, so it is turned over: mirrored, which is the same for a window as it is symmetric.
+ */
+function insertPlacement(p, q, z) {
+  const {o, u, n} = wallFrames(p)[q.wall];
+  if (q.type === "door") {
+    const d = -z.plug("door");
+    return [u[0], u[1], 0, 0, 0, 0, 1, 0, n[0], n[1], 0, 0, o[0] + u[0] * q.s0 + n[0] * d, o[1] + u[1] * q.s0 + n[1] * d, q.z0, 1];
+  }
+  return [u[0], u[1], 0, 0, 0, 0, 1, 0, -n[0], -n[1], 0, 0, o[0] + u[0] * q.s0 + n[0] * z.ft, o[1] + u[1] * q.s0 + n[1] * z.ft, q.z0, 1];
+}
+
+/**
+ * The inserts of a house, one per kind and size: [{name, count, solid (metres, as it prints), places (matrices, one per
+ * opening)}]. The name gives the size in cm and how many to print: window-100x125-x8.
+ */
+function houseInserts(M, p, scale, fit, keep) {
+  const z = insertSizes(p, scale, fit), kinds = new Map();
+  layoutOpenings(p).openings.forEach((q, i) => {
+    const cm = x => Math.round(x * 100), key = `${q.type}-${q.style}-${cm(q.s1 - q.s0)}x${cm(q.z1 - q.z0)}`;
+    if (!kinds.has(key)) kinds.set(key, {q, type: q.type, size: `${cm(q.s1 - q.s0)}x${cm(q.z1 - q.z0)}`, places: []});
+    kinds.get(key).places.push({i, at: insertPlacement(p, q, z)});
+  });
+  return [...kinds.values()].map(k => ({name: `${k.type}-${k.size}-x${k.places.length}`, type: k.type, count: k.places.length, solid: insertSolid(M, k.q, z, keep), places: k.places}));
 }
 
 /** What the house has to leave out or change at this scale, for the person to know before printing. */
@@ -120,10 +172,13 @@ export function houseWarnings(settings, {scale = DEFAULT_SCALE} = {}) {
 
 const deleteAll = list => { for (const m of list) m.delete(); };
 
-/** The house in metres as one Manifold. `M` is the initialised manifold-3d module. */
-export function houseSolid(M, settings, {scale = DEFAULT_SCALE} = {}) {
+/**
+ * The house in metres as one Manifold, with empty openings for the window and door inserts (printed apart, see
+ * printParts). `M` is the initialised manifold-3d module.
+ */
+export function houseSolid(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT} = {}) {
   const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m);
-  const {outer, under, body} = volumes(M, p, scale, keep);
+  const {outer, under, body} = volumes(M, p, scale, fit, keep);
   // The body up to the roof's underside, and the roof slab on it (over the walls, and the overhang). The slab reaches
   // OVERLAP into the body: resting exactly on it, the union may keep them as two solids touching, which an STL can't.
   const solid = M.Manifold.union([body, keep(outer.subtract(keep(under.translate([0, 0, -OVERLAP]))))]);
@@ -132,10 +187,21 @@ export function houseSolid(M, settings, {scale = DEFAULT_SCALE} = {}) {
 }
 
 /** The house in print millimetres at 1:scale, standing on z = 0. */
-export function printModel(M, settings, {scale = DEFAULT_SCALE} = {}) {
-  const m = houseSolid(M, settings, {scale}), mm = m.scale(1000 / scale);
+export function printModel(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT} = {}) {
+  const m = houseSolid(M, settings, {scale, fit}), mm = m.scale(1000 / scale);
   m.delete();
   return mm;
+}
+
+/**
+ * The window and door inserts placed in their openings, in print mm, as the house looks put together:
+ * [{type, solid}], one per opening, in the order of layoutOpenings.
+ */
+export function placedInserts(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT} = {}) {
+  const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m), out = [];
+  for (const k of houseInserts(M, p, scale, fit, keep)) for (const {i, at} of k.places) out[i] = {type: k.type, solid: keep(k.solid.transform(at)).scale(1000 / scale)};
+  deleteAll(tmp);
+  return out;
 }
 
 /**
@@ -159,12 +225,13 @@ const SIDE_NAMES = {"0,-1": "front", "0,1": "back", "-1,0": "left", "1,0": "righ
 
 /**
  * The house as parts that print without support, in print mm at 1:scale: the body (walls, plinth and the attic
- * up to the roof's underside) standing up, and one slab per roof face lying on its underside, outside up.
- * Each part is centred on the origin, standing on z = 0. [{name, solid}]
+ * up to the roof's underside) standing up, one slab per roof face lying on its underside, outside up, and one window
+ * or door insert of each kind and size, `count` of which are needed. Each part is centred on the origin, standing on
+ * z = 0. [{name, count, solid}]
  */
-export function printParts(M, settings, {scale = DEFAULT_SCALE} = {}) {
+export function printParts(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT} = {}) {
   const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m), {Manifold} = M;
-  const {roof, outer, under, body} = volumes(M, p, scale, keep);
+  const {roof, outer, under, body} = volumes(M, p, scale, fit, keep);
   const k = 1000 / scale, P = p.roofPitch;
   const parts = [{name: "body", solid: body}];
   const slab = keep(outer.subtract(under));
@@ -174,9 +241,10 @@ export function printParts(M, settings, {scale = DEFAULT_SCALE} = {}) {
     const [dx, dy] = roof.world([...f.side, 0]);
     parts.push({name: `roof-${SIDE_NAMES[`${dx},${dy}`]}`, solid: keep(keep(slab.intersect(prism)).rotate([dy * P, -dx * P, 0]))});
   }
-  const out = parts.map(({name, solid}) => {
+  for (const k of houseInserts(M, p, scale, fit, keep)) parts.push({name: k.name, count: k.count, solid: k.solid});
+  const out = parts.map(({name, count = 1, solid}) => {
     const mm = keep(solid.scale(k)), b = mm.boundingBox();
-    return {name, solid: mm.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2, -b.min[2]])};
+    return {name, count, solid: mm.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2, -b.min[2]])};
   });
   deleteAll(tmp);
   return out;
