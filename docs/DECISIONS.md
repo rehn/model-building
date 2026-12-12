@@ -4,6 +4,9 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | M4 is done in two pull requests: flat and lean-to roofs and the chimney first, then the wings | The wings are the largest and riskiest part; smaller steps are easier to review and test print |
+| 2026-12-12 | The chimney is a part of its own, printed upside down on its cap, its foot shaped to the roof where it stands, glued on; no hole in the roof | To paint it apart like the windows; no support, and it fits any roof type |
+| 2026-12-12 | Flat and lean-to roofs as building-creator-fs25: roofType flat, roofTilt 0 to 30°, tiltHigh the wall it rises towards; 30 cm thick when flat, 14 cm when leaning | Same settings, so its houses can be copied |
 | 2026-12-12 | Breakaway supports only in the holes of a hollow body (ribs 0.8 mm thick, about 4 mm apart, 0.2 mm under the hole's top), on by default, a printer setting; recesses in a solid body and the glazing rebates get none | A hole's top is a bridge as wide as the window (up to 27 mm for a garage door at 1:87); a recess's top reaches 1.7 mm in and is held on three sides, a rebate's 0.8 mm |
 | 2026-12-12 | In a hollow body the door is a hole through the wall like the windows; its insert's solid leaf closes it. Replaces the recessed door of a hollow body | The insert keeps the light in; a hole lets it sit as deep as the wall |
 | 2026-12-12 | Windows and doors are always inserts printed apart (frame, sill and glazing bars; door frame and leaf), one STL per kind and size with the count in its name; the wall only has an opening for them. Replaces frames and sills on the wall | To paint them or print them in another colour |

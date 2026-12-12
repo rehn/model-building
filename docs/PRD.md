@@ -67,8 +67,8 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F1 | Footprint: width and depth in metres (2.5 to 60 m), rectangular main body | MVP |
 | F2 | Storeys: 1 to 3 full floors with own heights, optional half storey with knee wall | MVP |
 | F3 | Foundation/plinth height (0 to 1.2 m), stepped out from the wall | MVP |
-| F4 | Roof: gable, hip, flat, lean-to; pitch 5 to 60°, ridge direction, overhang 0 to 1.2 m with a printable eave thickness | MVP |
-| F5 | Chimney: position and size, as a solid through the roof | MVP |
+| F4 | Roof: gable, hip, flat or lean-to (a flat roof tilted up to 30°, rising towards a chosen wall); pitch 5 to 60°, ridge direction, overhang 0 to 1.2 m with a printable eave thickness | MVP |
+| F5 | Chimney: place along the ridge, width and height above the roof; a part of its own (to paint), printed on its cap, its foot shaped to the roof it is glued to | MVP |
 | F6 | Windows per wall and floor, spread along the wall clear of the door (count, width, height, sill, panes), gable windows in a half storey where they fit; one door with its wall, place and size | MVP |
 | F20 | Moving and sizing single windows and adding more doors | Later |
 | F7 | Windows and doors are inserts printed apart, to paint or print in another colour, one STL per kind and size with how many to print in its name. A window insert (frame, sill, glazing bars) prints on its front, a door insert (frame and leaf) on its back. The wall has an opening the size of the insert plus a fit (default 0.2 mm each side, a printer setting): a recess in a solid body, a hole in a hollow one with a rebate inside each window for a clear sheet | MVP |
@@ -159,6 +159,6 @@ Each milestone ends with something you can print; the order puts the riskiest pa
 2. **M1b Print in parts.** Body and roof faces as separate parts laid out for printing without support, one-piece export as an option, build plate check.
 3. **M2 Editor.** Settings panel (including the build plate size), three.js preview, presets, the Go API copied from building-creator-fs25 (accounts, invites, saved houses), autosave.
 4. **M3 Openings and lighting.** Hollow body option; windows and doors as recesses in a solid body and as through-holes with a glazing rebate in a hollow one; auto-spread; minimum-feature checks with warnings. Test print one lit house.
-5. **M4 Extensions.** Wings with valley and eave joins, flat and lean-to roofs, chimney.
+5. **M4 Extensions.** In two steps: flat and lean-to roofs and the chimney; then wings with valley and eave joins.
 6. **M5 Surface textures.** Relief on facades and roof, lower/upper split, per-wall override, test prints of each texture at 1:87.
 7. **M6 Detail.** Dormers, porches (each a part of its own), 3MF.

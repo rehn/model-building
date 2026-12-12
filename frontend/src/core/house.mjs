@@ -47,25 +47,62 @@ export function roofPoints(p, top, t) {
   return {points: uv.map(world), tv, zRidge, A, B, r, ridgeX, world};
 }
 
+/** Thickness of a flat roof, and of a leaning one (m), as building-creator-fs25. */
+export const FLAT_T = 0.3, TILT_T = 0.14;
+const WALL_NORMAL = {front: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0]};
+
+/**
+ * The roof of any type: `points` whose hull is its outer volume (from the eaves' underside up), its thickness straight
+ * up (tv), its highest point (zTop), its faces as printed parts ({name, poly in the plan, side it falls towards,
+ * angle}), and `surface(x, y)`, the height of its top at a point inside the walls.
+ */
+export function roofShape(p, top, scale) {
+  const thick = t => Math.max(t, MIN_FEATURE_MM * scale / 1000);
+  if (p.roofType === "flat") {
+    // a flat roof, or a lean-to rising towards tiltHigh: its underside rests on the low wall's outer top edge
+    const T = p.roofTilt * Math.PI / 180, tanT = Math.tan(T), o = p.overhang, tv = thick(p.roofTilt > 0 ? TILT_T : FLAT_T) / Math.cos(T);
+    const [nx, ny] = WALL_NORMAL[p.tiltHigh], H = (nx ? p.width : p.depth) / 2, W = p.width / 2 + o, D = p.depth / 2 + o;
+    const under = (x, y) => top + (x * nx + y * ny + H) * tanT, zLow = top - o * tanT, points = [];
+    for (const x of [-W, W]) for (const y of [-D, D]) points.push([x, y, zLow], [x, y, under(x, y)], [x, y, under(x, y) + tv]);
+    const e = W + D + 1;
+    return {
+      points, tv, zTop: top + (2 * H + o) * tanT + tv, surface: (x, y) => under(x, y) + tv,
+      faces: [{name: "roof", poly: [[-e, -e], [e, -e], [e, e], [-e, e]], side: [-nx, -ny], angle: p.roofTilt}],
+    };
+  }
+  const r = roofPoints(p, top, thick(ROOF_T)), tanP = Math.tan(p.roofPitch * Math.PI / 180), hip = p.roofType === "hip";
+  const zFascia = r.zRidge - (r.B - p.overhang) * tanP - p.overhang * tanP;
+  return {
+    points: r.points, tv: r.tv, zTop: r.zRidge,
+    surface: (x, y) => {
+      const [u, v] = r.ridgeX ? [x, y] : [y, x], side = zFascia + (r.B - Math.abs(v)) * tanP;
+      return hip ? Math.min(side, zFascia + (r.A - Math.abs(u)) * tanP) : side;
+    },
+    faces: roofFaces(r, hip).map(f => {
+      const [dx, dy] = r.world([...f.side, 0]);
+      return {name: `roof-${SIDE_NAMES[`${dx},${dy}`]}`, poly: f.poly.map(([u, v]) => r.world([u, v, 0]).slice(0, 2)), side: [dx, dy], angle: p.roofPitch};
+    }),
+  };
+}
+
 // The volumes both the whole house and its parts are made from. `keep` collects what is to be deleted.
 function volumes(M, p, scale, fit, supports, keep) {
   const {Manifold} = M;
   const box = (x0, y0, z0, x1, y1, z1) => keep(Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]));
   const W = p.width / 2, D = p.depth / 2, top = wallTop(p);
-  // At small scales the roof is thickened so its edges still print.
-  const t = Math.max(ROOF_T, MIN_FEATURE_MM * scale / 1000);
-  const roof = roofPoints(p, top, t);
+  // (at small scales the roof is thickened so its edges still print: roofShape)
+  const roof = roofShape(p, top, scale);
   const outer = keep(Manifold.hull(roof.points));
   // everything under the roof's underside
   const under = keep(outer.translate([0, 0, -roof.tv]));
-  const column = box(-W, -D, 0, W, D, roof.zRidge + 1);
+  const column = box(-W, -D, 0, W, D, roof.zTop + 1);
   const walls = [box(-W, -D, 0, W, D, top), keep(under.intersect(column))];
   if (p.foundation > 0) walls.push(box(-W - PLINTH_OUT, -D - PLINTH_OUT, 0, W + PLINTH_OUT, D + PLINTH_OUT, p.foundation));
   let body = keep(Manifold.union(walls));
   if (p.body === "hollow") {
     // a shell open at the base and the top (no ceiling inside that would need support); the roof rests on the wall tops
     const e = p.shell * scale / 1000;
-    body = keep(body.subtract(box(-W + e, -D + e, -1, W - e, D - e, roof.zRidge + 1)));
+    body = keep(body.subtract(box(-W + e, -D + e, -1, W - e, D - e, roof.zTop + 1)));
   }
   const cut = openingCuts(M, p, scale, fit, keep);
   if (cut.length) body = keep(body.subtract(keep(Manifold.union(cut))));
@@ -194,6 +231,26 @@ function houseInserts(M, p, scale, fit, keep) {
   return [...kinds.values()].map(k => ({name: `${k.type}-${k.size}-x${k.places.length}`, type: k.type, count: k.places.length, solid: insertSolid(M, k.q, z, keep), places: k.places}));
 }
 
+/** How much wider the chimney's cap is than the chimney, on each side, and how high (m), as building-creator-fs25. */
+const CAP_OUT = 0.06, CAP_H = 0.1;
+
+/**
+ * The chimney, standing on the roof (its foot shaped to the roof's top), or null without one. On the ridge, chimneyPos
+ * along it; on a flat roof along the front. `sink` lets it reach into the roof (the house in one piece).
+ */
+function chimneySolid(M, p, roof, outer, sink, keep) {
+  if (!p.chimney) return null;
+  const {Manifold} = M, w = p.chimneyW / 2;
+  const alongX = p.roofType === "flat" ? true : p.roofType === "hip" ? p.width >= p.depth : p.ridge === "width";
+  const half = (alongX ? p.width : p.depth) / 2 - w - 0.3, at = Math.max(0, half) * p.chimneyPos;
+  const [cx, cy] = alongX ? [at, 0] : [0, at];
+  const heights = [[0, 0], [-w, -w], [w, -w], [-w, w], [w, w]].map(([dx, dy]) => roof.surface(cx + dx, cy + dy));
+  const foot = Math.min(...heights) - 0.1, top = Math.max(...heights) + p.chimneyH;
+  const box = (h, z0, z1) => keep(Manifold.cube([2 * h, 2 * h, z1 - z0]).translate([cx - h, cy - h, z0]));
+  const stack = keep(Manifold.union([box(w, foot, top), box(w + CAP_OUT, top - 0.001, top + CAP_H)]));
+  return keep(stack.subtract(sink ? keep(outer.translate([0, 0, -sink])) : outer));
+}
+
 /** What the house has to leave out or change at this scale, for the person to know before printing. */
 export function houseWarnings(settings, {scale = DEFAULT_SCALE} = {}) {
   const p = sanitize(settings), {openings, warnings} = layoutOpenings(p), out = [...warnings];
@@ -208,21 +265,31 @@ const deleteAll = list => { for (const m of list) m.delete(); };
  * The house in metres as one Manifold, with empty openings for the window and door inserts (printed apart, see
  * printParts), and breakaway supports in them unless `supports` is false. `M` is the initialised manifold-3d module.
  */
-export function houseSolid(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT, supports = true} = {}) {
+export function houseSolid(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT, supports = true, chimney = true} = {}) {
   const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m);
-  const {outer, under, body} = volumes(M, p, scale, fit, supports, keep);
+  const {roof, outer, under, body} = volumes(M, p, scale, fit, supports, keep);
   // The body up to the roof's underside, and the roof slab on it (over the walls, and the overhang). The slab reaches
   // OVERLAP into the body: resting exactly on it, the union may keep them as two solids touching, which an STL can't.
-  const solid = M.Manifold.union([body, keep(outer.subtract(keep(under.translate([0, 0, -OVERLAP]))))]);
+  const chim = chimney ? chimneySolid(M, p, roof, outer, OVERLAP, keep) : null;
+  const solid = M.Manifold.union([body, keep(outer.subtract(keep(under.translate([0, 0, -OVERLAP])))), ...(chim ? [chim] : [])]);
   deleteAll(tmp);
   return solid;
 }
 
 /** The house in print millimetres at 1:scale, standing on z = 0. */
-export function printModel(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT, supports = true} = {}) {
-  const m = houseSolid(M, settings, {scale, fit, supports}), mm = m.scale(1000 / scale);
+export function printModel(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT, supports = true, chimney = true} = {}) {
+  const m = houseSolid(M, settings, {scale, fit, supports, chimney}), mm = m.scale(1000 / scale);
   m.delete();
   return mm;
+}
+
+/** The chimney standing on the roof, in print mm, or null without one (the preview draws it in its own colour). */
+export function placedChimney(M, settings, {scale = DEFAULT_SCALE} = {}) {
+  const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m);
+  const roof = roofShape(p, wallTop(p), scale), c = chimneySolid(M, p, roof, keep(M.Manifold.hull(roof.points)), 0, keep);
+  const out = c ? c.scale(1000 / scale) : null;
+  deleteAll(tmp);
+  return out;
 }
 
 /**
@@ -264,15 +331,18 @@ const SIDE_NAMES = {"0,-1": "front", "0,1": "back", "-1,0": "left", "1,0": "righ
 export function printParts(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT, supports = true} = {}) {
   const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m), {Manifold} = M;
   const {roof, outer, under, body} = volumes(M, p, scale, fit, supports, keep);
-  const k = 1000 / scale, P = p.roofPitch;
+  const k = 1000 / scale;
   const parts = [{name: "body", solid: body}];
   const slab = keep(outer.subtract(under));
-  for (const f of roofFaces(roof, p.roofType === "hip")) {
-    const prism = keep(Manifold.hull(f.poly.flatMap(([u, v]) => [roof.world([u, v, -1]), roof.world([u, v, roof.zRidge + 1])])));
-    // the face's outward direction in the plan: tilting about the other axis by the pitch lays it flat, outside up
-    const [dx, dy] = roof.world([...f.side, 0]);
-    parts.push({name: `roof-${SIDE_NAMES[`${dx},${dy}`]}`, solid: keep(keep(slab.intersect(prism)).rotate([dy * P, -dx * P, 0]))});
+  for (const f of roof.faces) {
+    const prism = keep(Manifold.hull(f.poly.flatMap(([x, y]) => [[x, y, -1], [x, y, roof.zTop + 1]])));
+    // tilting about the other axis by the face's angle, towards the side it falls to, lays it flat, outside up
+    const [dx, dy] = f.side, a = f.angle;
+    parts.push({name: f.name, solid: keep(keep(slab.intersect(prism)).rotate([dy * a, -dx * a, 0]))});
   }
+  const chim = chimneySolid(M, p, roof, outer, 0, keep);
+  // the chimney prints upside down, on its cap: it narrows going up, and its foot, shaped to the roof, comes last
+  if (chim) parts.push({name: "chimney", solid: keep(chim.rotate([180, 0, 0]))});
   for (const k of houseInserts(M, p, scale, fit, keep)) parts.push({name: k.name, count: k.count, solid: k.solid});
   const out = parts.map(({name, count = 1, solid}) => {
     const mm = keep(solid.scale(k)), b = mm.boundingBox();

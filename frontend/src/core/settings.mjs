@@ -5,6 +5,10 @@ export const DEFAULTS = {
   width: 10, depth: 7, floors: 2, floorHeight: 2.7, floor2Height: 0, floor3Height: 0,
   halfStorey: false, kneeWall: 0.9, foundation: 0.4,
   roofType: "gable", ridge: "width", roofPitch: 38, overhang: 0.5,
+  // a flat roof leans roofTilt degrees, rising towards the wall tiltHigh (0: flat); as building-creator-fs25
+  roofTilt: 0, tiltHigh: "back",
+  // the chimney, on the ridge (chimneyPos -1 to 1 along it, 0 in the middle), chimneyH above the roof
+  chimney: true, chimneyPos: 0.44, chimneyW: 0.6, chimneyH: 0.8,
   // (window counts per wall and floor, size and door as building-creator-fs25's recipe fields; openings.mjs lays them out)
   winFront: 2, winBack: 3, winLeft: 1, winRight: 1, winW: 1.0, winH: 1.25, sill: 0.85, winStyle: "two",
   door: true, doorWall: "front", doorPos: 0, doorW: 1.0, doorH: 2.1,
@@ -25,7 +29,13 @@ export const FIELDS = {
   roofPitch: {min: 5, max: 60},
   overhang: {min: 0, max: 1.2},
   halfStorey: {bool: true},
-  roofType: {options: ["gable", "hip"]},
+  roofType: {options: ["gable", "hip", "flat"]},
+  roofTilt: {min: 0, max: 30},
+  tiltHigh: {options: ["back", "front", "left", "right"]},
+  chimney: {bool: true},
+  chimneyPos: {min: -1, max: 1},
+  chimneyW: {min: 0.4, max: 1.2},
+  chimneyH: {min: 0.3, max: 2},
   ridge: {options: ["width", "depth"]},
   winFront: {min: 0, max: 8, int: true},
   winBack: {min: 0, max: 8, int: true},

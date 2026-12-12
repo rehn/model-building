@@ -1,10 +1,10 @@
 // The core's entry: settings in, a printable STL out. Pure, no DOM: runs in the browser and in Node.
 import Module from "manifold-3d";
-import { printModel, printParts, placedInserts, fitsBed, DEFAULT_SCALE, DEFAULT_BED, DEFAULT_FIT } from "./house.mjs";
+import { printModel, printParts, placedInserts, placedChimney, fitsBed, DEFAULT_SCALE, DEFAULT_BED, DEFAULT_FIT } from "./house.mjs";
 import { meshToStl } from "./stl.mjs";
 
 export { DEFAULTS, FIELDS, sanitize, floorsOf, wallTop } from "./settings.mjs";
-export { houseSolid, printModel, printParts, placedInserts, fitsBed, houseWarnings, roofPoints, DEFAULT_SCALE, DEFAULT_BED, DEFAULT_FIT, MIN_FEATURE_MM, PLINTH_OUT, ROOF_T } from "./house.mjs";
+export { houseSolid, printModel, printParts, placedInserts, placedChimney, fitsBed, houseWarnings, roofPoints, DEFAULT_SCALE, DEFAULT_BED, DEFAULT_FIT, MIN_FEATURE_MM, PLINTH_OUT, ROOF_T } from "./house.mjs";
 export { meshToStl, readStl } from "./stl.mjs";
 export { PRESETS } from "./presets.mjs";
 
@@ -54,7 +54,7 @@ export const PART_GAP = 10;
 
 /**
  * What the preview draws, in print mm: the house standing with its windows and door in place ("house"; the meshes
- * named "house", "window" and "door"), or its print parts side by side along x as they lie on the plate ("parts").
+ * named "house", "chimney", "window" and "door"), or its print parts side by side along x as they lie on the plate ("parts").
  * [{name, positions (Float32Array, three corners per triangle), size}]
  */
 export async function previewMeshes(settings, {scale = DEFAULT_SCALE, view = "house", fit = DEFAULT_FIT, supports = true} = {}) {
@@ -66,10 +66,12 @@ export async function previewMeshes(settings, {scale = DEFAULT_SCALE, view = "ho
   const size = m => { const b = m.boundingBox(); return [0, 1, 2].map(i => b.max[i] - b.min[i]); };
   if (view !== "parts") {
     // (the house as it stands, put together: its inserts are where the supports were)
-    const m = printModel(M, settings, {scale, fit, supports: false}), inserts = placedInserts(M, settings, {scale, fit});
+    const m = printModel(M, settings, {scale, fit, supports: false, chimney: false}), inserts = placedInserts(M, settings, {scale, fit}), chimney = placedChimney(M, settings, {scale});
     try {
-      return [{name: "house", positions: soup(m), size: size(m)}, ...inserts.map(({type, solid}) => ({name: type, positions: soup(solid), size: size(solid)}))];
-    } finally { m.delete(); for (const {solid} of inserts) solid.delete(); }
+      return [{name: "house", positions: soup(m), size: size(m)},
+        ...(chimney ? [{name: "chimney", positions: soup(chimney), size: size(chimney)}] : []),
+        ...inserts.map(({type, solid}) => ({name: type, positions: soup(solid), size: size(solid)}))];
+    } finally { m.delete(); chimney?.delete(); for (const {solid} of inserts) solid.delete(); }
   }
   const parts = printParts(M, settings, {scale, fit, supports}), out = [];
   const total = parts.reduce((a, p) => a + size(p.solid)[0], 0) + PART_GAP * (parts.length - 1);
