@@ -7,8 +7,9 @@ import { exportParts, exportStl, readStl, sanitize, wallTop, roofPoints, fitsBed
 import { inspect, rng } from "./check.mjs";
 
 const FLAT = 1e-4;
+// (window and door inserts go into openings: not part of the house in one piece; the chimney stands on the roof)
 const isInsert = name => /^(window|door)-/.test(name);
-const shell = byName => Object.keys(byName).filter(n => !isInsert(n)).sort();
+const shell = byName => Object.keys(byName).filter(n => !isInsert(n) && n !== "chimney").sort();
 
 /** Checks every part; returns {byName: {name: inspect()}, volume: sum}. */
 async function checkParts(label, settings, scale = 87) {
@@ -24,6 +25,7 @@ async function checkParts(label, settings, scale = 87) {
     if (!isInsert(part.name)) volume += part.volume;
   }
   const whole = await exportStl(settings, {scale});
+  // (1e-3: in one piece the roof reaches OVERLAP into the body, which adds a sliver under the overhang)
   assert.ok(Math.abs(volume - whole.volume) / whole.volume < 1e-3, `${label}: parts ${volume} mm³ make the whole house ${whole.volume} mm³`);
   return {byName, volume};
 }
@@ -84,9 +86,9 @@ test("preview: the house as one mesh, or its parts side by side without touching
   const [house, ...inserts] = await previewMeshes({}, {view: "house"});
   assert.ok(house.positions.length > 0 && house.positions.length % 9 === 0);
   assert.equal(house.name, "house");
-  assert.deepEqual([...new Set(inserts.map(i => i.name))].sort(), ["door", "window"]);
+  assert.deepEqual([...new Set(inserts.map(i => i.name))].sort(), ["chimney", "door", "window"]);
   const parts = await previewMeshes({roofType: "hip"}, {view: "parts"});
-  assert.equal(parts.filter(p => !isInsert(p.name)).length, 5);
+  assert.equal(parts.filter(p => !isInsert(p.name) && p.name !== "chimney").length, 5);
   const spans = parts.map(p => { const xs = p.positions.filter((_, i) => i % 3 === 0); return [Math.min(...xs), Math.max(...xs)]; });
   for (let i = 1; i < spans.length; i++) assert.ok(spans[i][0] - spans[i - 1][1] >= PART_GAP - 1e-3, `gap before part ${i}`);
 });

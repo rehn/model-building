@@ -60,7 +60,7 @@ export const Preview = forwardRef<PreviewHandle, { meshes: PreviewMesh[] }>(func
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
       g.computeVertexNormals();
-      const color = name.startsWith("roof") ? 0x6b4a3f : name.startsWith("window") ? 0xf4f1ea : name.startsWith("door") ? 0x3e5a4a : 0xd9d2c3;
+      const color = name.startsWith("roof") ? 0x6b4a3f : name === "chimney" ? 0x8a3b2c : name.startsWith("window") ? 0xf4f1ea : name.startsWith("door") ? 0x3e5a4a : 0xd9d2c3;
       const mesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.85 }));
       mesh.name = name;
       t.group.add(mesh);

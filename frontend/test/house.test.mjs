@@ -38,7 +38,8 @@ for (const [name, settings] of Object.entries(HOUSES)) {
 
 test("size in print mm: footprint plus overhang, up to the ridge, at 1:87 and 1:160", async () => {
   for (const scale of [87, 160]) {
-    const p = sanitize({}), r = await exportStl(p, {scale}), k = 1000 / scale;
+    // (without the chimney, which stands above the ridge)
+    const p = sanitize({chimney: false}), r = await exportStl(p, {scale}), k = 1000 / scale;
     const {zRidge} = roofPoints(p, wallTop(p), ROOF_T);
     const want = [p.width + 2 * p.overhang, p.depth + 2 * p.overhang, zRidge].map(x => x * k);
     r.size.forEach((x, i) => assert.ok(Math.abs(x - want[i]) < 1e-3, `1:${scale} axis ${i}: ${x} mm, want ${want[i]}`));

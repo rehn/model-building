@@ -22,10 +22,18 @@ export const SECTIONS: { title: string; controls: Control[] }[] = [
     { k: "kneeWall", label: "Knee wall height", kind: "range", step: 0.05, unit: " m", when: p => !!p.halfStorey },
   ] },
   { title: "Roof", controls: [
-    { k: "roofType", label: "Roof", kind: "choice", options: [["gable", "Gable"], ["hip", "Hip"]] },
-    { k: "ridge", label: "Ridge", kind: "choice", options: [["width", "Along the front"], ["depth", "Front to back"]], when: p => p.roofType !== "hip" },
-    { k: "roofPitch", label: "Pitch", kind: "range", step: 1, unit: "°" },
+    { k: "roofType", label: "Roof", kind: "choice", options: [["gable", "Gable"], ["hip", "Hip"], ["flat", "Flat"]] },
+    { k: "ridge", label: "Ridge", kind: "choice", options: [["width", "Along the front"], ["depth", "Front to back"]], when: p => p.roofType === "gable" },
+    { k: "roofPitch", label: "Pitch", kind: "range", step: 1, unit: "°", when: p => p.roofType !== "flat" },
+    { k: "roofTilt", label: "Tilt (0: flat, more: a lean-to)", kind: "range", step: 1, unit: "°", when: p => p.roofType === "flat" },
+    { k: "tiltHigh", label: "Highest side", kind: "choice", options: [["front", "Front"], ["back", "Back"], ["left", "Left"], ["right", "Right"]], when: p => p.roofType === "flat" && Number(p.roofTilt) > 0 },
     { k: "overhang", label: "Overhang", kind: "range", step: 0.05, unit: " m" },
+  ] },
+  { title: "Chimney", controls: [
+    { k: "chimney", label: "A chimney", kind: "check" },
+    { k: "chimneyPos", label: "Place along the ridge (-1 to 1)", kind: "range", step: 0.05, unit: "", when: p => !!p.chimney },
+    { k: "chimneyW", label: "Width", kind: "range", step: 0.05, unit: " m", when: p => !!p.chimney },
+    { k: "chimneyH", label: "Height above the roof", kind: "range", step: 0.05, unit: " m", when: p => !!p.chimney },
   ] },
   { title: "Windows", controls: [
     { k: "winFront", label: "Front, per floor", kind: "range", step: 1, unit: "" },
