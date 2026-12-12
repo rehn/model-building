@@ -17,6 +17,7 @@ The MVP is done when a typical Swedish 1½-storey house with a gable roof, an L-
 - Model a house exterior from parameters in minutes, with a live 3D preview.
 - Export one watertight, manifold binary STL in millimetres, at 1:87 by default.
 - Keep every feature printable at that scale (minimum wall and detail thickness).
+- Split the house into parts that print without support: the body standing, each roof face lying flat.
 - Give facades and roof a surface texture (boards, logs, tiles, sheet metal) modelled as relief, so it shows on the print.
 - Save houses to your account and reopen them later.
 
@@ -75,7 +76,8 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F12 | Invite-only accounts as in building-creator-fs25; houses saved per account as one JSON document each, autosaved about a second after each change; JSON file import and export | MVP |
 | F13 | Dormers (frontespis, gable, shed) and porches or canopies with posts | Later |
 | F14 | Surface textures in relief on facades and roof (see Surface textures below) | Later |
-| F15 | Export in parts: body, roof, chimney as separate STLs with alignment pins | Later |
+| F15 | Export in parts that print without support: the body (walls, plinth, attic) standing, and one slab per roof face (2 for gable, 4 for hip) lying on its underside, outside up; the whole house in one piece as an option | MVP |
+| F19 | Build plate size (x × y mm) chosen in the settings, default 220 × 220; a part larger than the plate is warned about | MVP |
 | F16 | Hollow body with a chosen shell thickness and an open or closed base, to save material | Later |
 | F17 | 3MF export (one file, several parts) | Later |
 | F18 | Shareable link to a house | Later |
@@ -112,7 +114,7 @@ The export must be a valid solid every time; a nice preview with a broken STL is
 - **Manifold.** Every exported mesh is closed, 2-manifold, consistently wound (outward normals), with no self-intersections and no zero-area triangles. Checked in tests for every preset and for randomised settings.
 - **One body.** Walls, roof, wings, chimney and frames are unioned into one solid (or one per part when exporting in parts).
 - **Printable on FDM.** Minimum feature sizes for a 0.4 mm nozzle: 0.8 mm for walls and roof edges, 0.4 mm for relief. Settings that fall under it at the chosen scale are thickened, or dropped with a visible warning (e.g. glazing bars at 1:200).
-- **Flat base.** The model stands on z = 0 with its whole footprint, so it prints without supports.
+- **No supports.** Every part stands or lies on z = 0 on a whole flat face, with no overhang that needs support: the body stands on its footprint, roof faces lie on their undersides.
 - **Units.** STL in millimetres, z up, origin at the footprint's centre.
 - **Size.** Under 20 MB for the largest house at 1:87; under 2 s to regenerate the solid after a change on a mid-range laptop (5 s with relief textures).
 - **Client-side.** The editor and the export run in the browser; the Go API stores accounts and houses, so editing and exporting need no round trip.
@@ -128,7 +130,7 @@ flowchart LR
   settings --> layout["Layout<br/>walls, wings, roof planes,<br/>openings in wall coords"]
   layout --> solid["Solid builder (CSG)<br/>manifold-3d: union bodies,<br/>subtract window recesses"]
   solid --> check["Print check<br/>min. feature at scale:<br/>thicken or warn"]
-  check --> export["Export<br/>binary STL in mm<br/>(later: parts, 3MF)"]
+  check --> export["Export<br/>binary STL in mm, one per part<br/>(later: 3MF)"]
   solid -. "same mesh drawn in the preview" .-> editor
 ```
 
@@ -150,8 +152,9 @@ Relief textures are made per wall and roof plane in that plane's own 2D coordina
 Each milestone ends with something you can print; the order puts the riskiest part, a reliably manifold solid, first.
 
 1. **M1 Solid box with a roof.** Core module with settings and `sanitize()`, main body, plinth, gable and hip roof, binary STL export, manifold tests. No UI: a command line writes the STL from a JSON file. Print one at 1:87.
-2. **M2 Editor.** Settings panel, three.js preview, presets, the Go API copied from building-creator-fs25 (accounts, invites, saved houses), autosave.
-3. **M3 Openings.** Windows and doors as recesses with frames, auto-spread, minimum-feature checks with warnings.
-4. **M4 Extensions.** Wings with valley and eave joins, flat and lean-to roofs, chimney.
-5. **M5 Surface textures.** Relief on facades and roof, lower/upper split, per-wall override, test prints of each texture at 1:87.
-6. **M6 Detail and parts.** Dormers, porches, export in parts, hollow body, 3MF.
+2. **M1b Print in parts.** Body and roof faces as separate parts laid out for printing without support, one-piece export as an option, build plate check.
+3. **M2 Editor.** Settings panel (including the build plate size), three.js preview, presets, the Go API copied from building-creator-fs25 (accounts, invites, saved houses), autosave.
+4. **M3 Openings.** Windows and doors as recesses with frames, auto-spread, minimum-feature checks with warnings.
+5. **M4 Extensions.** Wings with valley and eave joins, flat and lean-to roofs, chimney.
+6. **M5 Surface textures.** Relief on facades and roof, lower/upper split, per-wall override, test prints of each texture at 1:87.
+7. **M6 Detail.** Dormers, porches (each a part of its own), hollow body, 3MF.

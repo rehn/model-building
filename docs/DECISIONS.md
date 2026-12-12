@@ -4,6 +4,9 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | The house is exported as parts that print without support, built now (M1b) before the editor: the body standing, and the roof as flat slabs, one per face (2 for gable, 4 for hip), lying outside up | The eaves are the only overhang; flat roof faces need no support and print their top (and later its texture) best. Doing it now means openings, extensions and textures are built for parts from the start |
+| 2026-12-12 | Export in one piece stays as an option | For resin, or when gluing is not wanted |
+| 2026-12-12 | The build plate size is a setting (default 220 x 220 mm; `--bed` on the command line until the editor exists); parts larger than the plate are warned about, not split | Printers differ; splitting a large body is left until it is needed |
 | 2026-12-12 | M1 exports from the command line (`npm run stl -- house.json`) instead of a JSON textarea page | A page needs the web app, which M2 sets up anyway; the command line gives the same printable STL now |
 | 2026-12-12 | manifold-3d pinned to 3.5.5, not 4.0.0 | 4.0.0 was three days old; take a release that has been out a while and upgrade on purpose |
 | 2026-12-12 | Facades and roof get surface textures (boards, logs, brick, tiles, sheet metal) modelled as relief, so they show on the print; milestone M5 | Wanted on the printed model; STL carries no colour or image textures |

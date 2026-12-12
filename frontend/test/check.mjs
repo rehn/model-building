@@ -2,9 +2,10 @@
 
 /**
  * {closed, degenerate, volume, minZ, bottomArea, box}: closed = every edge has exactly one triangle on each side,
- * with opposite directions (2-manifold and consistently wound); volume > 0 = normals point out.
+ * with opposite directions (2-manifold and consistently wound); volume > 0 = normals point out; bottomArea = the area
+ * of downward faces within `flat` mm of z = 0 (a part turned to lie flat lands a few float steps off).
  */
-export function inspect(tris) {
+export function inspect(tris, {flat = 0} = {}) {
   const ids = new Map(), edges = new Map();
   const id = q => { const k = q.join(","); if (!ids.has(k)) ids.set(k, ids.size); return ids.get(k); };
   let degenerate = 0, volume = 0, bottomArea = 0;
@@ -16,7 +17,7 @@ export function inspect(tris) {
     const [a, b, c] = t;
     volume += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
     const nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    if (a[2] === 0 && b[2] === 0 && c[2] === 0 && nz < 0) bottomArea += -nz / 2;
+    if ([a, b, c].every(q => Math.abs(q[2]) <= flat) && nz < 0) bottomArea += -nz / 2;
     for (const q of t) for (let i = 0; i < 3; i++) { box.min[i] = Math.min(box.min[i], q[i]); box.max[i] = Math.max(box.max[i], q[i]); }
   }
   let closed = true;
