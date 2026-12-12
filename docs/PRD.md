@@ -18,6 +18,7 @@ The MVP is done when a typical Swedish 1½-storey house with a gable roof, an L-
 - Export one watertight, manifold binary STL in millimetres, at 1:87 by default.
 - Keep every feature printable at that scale (minimum wall and detail thickness).
 - Split the house into parts that print without support: the body standing, each roof face lying flat.
+- Light the house from inside: a hollow body, open at the base, with windows as real openings.
 - Give facades and roof a surface texture (boards, logs, tiles, sheet metal) modelled as relief, so it shows on the print.
 - Save houses to your account and reopen them later.
 
@@ -49,12 +50,13 @@ The useful lesson is the split: a pure model that turns settings into geometry, 
 
 ## Users and use cases
 
-The first user is a hobbyist with an FDM printer who wants a recognisable model of a real or imagined house.
+The first user is a model railway hobbyist with an FDM printer who wants recognisable, lit buildings for the layout, and also prints houses as ornaments.
 
-1. **Model railway building.** Pick a preset, set 1:87 (H0), adjust size and windows to match a photo, export, print.
-2. **Own home as a gift or keepsake.** Enter the real measurements in metres, add the extension and porch, print at 1:87 or a custom scale.
-3. **Architectural massing study.** Compare roof shapes or extensions quickly; detail turned down, export each variant.
-4. **Printing in parts.** Export the roof separately from the body so the house prints without supports and can be painted before assembly.
+1. **Lit model railway building.** Pick a preset, set 1:87 (H0), adjust size and windows to match a photo, choose a hollow body, export, print, glue clear sheet behind the windows and put an LED inside.
+2. **Ornament.** The same house with a solid body and recessed windows, printed and painted.
+3. **Own home as a gift or keepsake.** Enter the real measurements in metres, add the extension and porch, print at 1:87 or a custom scale.
+4. **Architectural massing study.** Compare roof shapes or extensions quickly; detail turned down, export each variant.
+5. **Printing in parts.** Export the roof separately from the body so the house prints without supports and can be painted before assembly.
 
 ## Functional requirements
 
@@ -68,7 +70,7 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F4 | Roof: gable, hip, flat, lean-to; pitch 5 to 60°, ridge direction, overhang 0 to 1.2 m with a printable eave thickness | MVP |
 | F5 | Chimney: position and size, as a solid through the roof | MVP |
 | F6 | Windows and doors per wall: position, width, height, sill; auto-spread N windows along a wall | MVP |
-| F7 | Openings drawn as recesses (default 0.15 m deep at full scale) with frame and sill in relief; optional glazing bars | MVP |
+| F7 | Openings with frame and sill in relief: in a solid body recesses (default 0.15 m deep at full scale), in a hollow body through-holes with a rebate inside for glazing (clear sheet glued from inside); optional glazing bars | MVP |
 | F8 | Extensions: up to 4 wings (L, T, U, Z) with own size, floors and pitch; valley or eave join as in `wingsOf()` | MVP |
 | F9 | Presets: at least 4 (villa 1½-plan, red farmhouse, bungalow with hip roof, garage) | MVP |
 | F10 | Live 3D preview with orbit, and a print-scale size readout in mm | MVP |
@@ -78,7 +80,7 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F14 | Surface textures in relief on facades and roof (see Surface textures below) | Later |
 | F15 | Export in parts that print without support: the body (walls, plinth, attic) standing, and one slab per roof face (2 for gable, 4 for hip) lying on its underside, outside up; the whole house in one piece as an option | MVP |
 | F19 | Build plate size (x × y mm) chosen in the settings, default 220 × 220; a part larger than the plate is warned about | MVP |
-| F16 | Hollow body with a chosen shell thickness and an open or closed base, to save material | Later |
+| F16 | Body solid (ornament) or hollow (lighting). Hollow: a shell of a chosen wall thickness in print mm (default 2.0, at least 1.2 so light does not shine through the wall), open at the base and at the top so an LED fits inside and cables run out through the base; the roof rests on the wall tops | MVP |
 | F17 | 3MF export (one file, several parts) | Later |
 | F18 | Shareable link to a house | Later |
 
@@ -154,7 +156,7 @@ Each milestone ends with something you can print; the order puts the riskiest pa
 1. **M1 Solid box with a roof.** Core module with settings and `sanitize()`, main body, plinth, gable and hip roof, binary STL export, manifold tests. No UI: a command line writes the STL from a JSON file. Print one at 1:87.
 2. **M1b Print in parts.** Body and roof faces as separate parts laid out for printing without support, one-piece export as an option, build plate check.
 3. **M2 Editor.** Settings panel (including the build plate size), three.js preview, presets, the Go API copied from building-creator-fs25 (accounts, invites, saved houses), autosave.
-4. **M3 Openings.** Windows and doors as recesses with frames, auto-spread, minimum-feature checks with warnings.
+4. **M3 Openings and lighting.** Hollow body option; windows and doors as recesses in a solid body and as through-holes with a glazing rebate in a hollow one; auto-spread; minimum-feature checks with warnings. Test print one lit house.
 5. **M4 Extensions.** Wings with valley and eave joins, flat and lean-to roofs, chimney.
 6. **M5 Surface textures.** Relief on facades and roof, lower/upper split, per-wall override, test prints of each texture at 1:87.
-7. **M6 Detail.** Dormers, porches (each a part of its own), hollow body, 3MF.
+7. **M6 Detail.** Dormers, porches (each a part of its own), 3MF.
