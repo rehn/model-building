@@ -4,6 +4,9 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | Main use: lit model railway buildings at 1:87; also ornaments | Sets what the body and the windows must do |
+| 2026-12-12 | The body is a setting per house: solid (ornament, windows as recesses) or hollow (lighting, windows as through-holes with a glazing rebate); built in M3 with the openings, not M6 | Lighting needs both a hollow body and real window openings, so they are built together |
+| 2026-12-12 | A hollow body is open at the base and at the top, with walls at least 1.2 mm (default 2.0 mm) in print | Open base: room for an LED and cables out through the layout; open top: no inside ceiling that would need support; thick enough walls keep the light in the windows |
 | 2026-12-12 | The house is exported as parts that print without support, built now (M1b) before the editor: the body standing, and the roof as flat slabs, one per face (2 for gable, 4 for hip), lying outside up | The eaves are the only overhang; flat roof faces need no support and print their top (and later its texture) best. Doing it now means openings, extensions and textures are built for parts from the start |
 | 2026-12-12 | Export in one piece stays as an option | For resin, or when gluing is not wanted |
 | 2026-12-12 | The build plate size is a setting (default 220 x 220 mm; `--bed` on the command line until the editor exists); parts larger than the plate are warned about, not split | Printers differ; splitting a large body is left until it is needed |
