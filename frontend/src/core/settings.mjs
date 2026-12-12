@@ -5,6 +5,11 @@ export const DEFAULTS = {
   width: 10, depth: 7, floors: 2, floorHeight: 2.7, floor2Height: 0, floor3Height: 0,
   halfStorey: false, kneeWall: 0.9, foundation: 0.4,
   roofType: "gable", ridge: "width", roofPitch: 38, overhang: 0.5,
+  // (window counts per wall and floor, size and door as building-creator-fs25's recipe fields; openings.mjs lays them out)
+  winFront: 2, winBack: 3, winLeft: 1, winRight: 1, winW: 1.0, winH: 1.25, sill: 0.85, winStyle: "two",
+  door: true, doorWall: "front", doorPos: 0, doorW: 1.0, doorH: 2.1,
+  // solid (an ornament: windows are recesses) or hollow (to light: a shell, windows are holes); shell in print mm
+  body: "solid", shell: 2.0,
 };
 
 /** Numbers: [min, max]; `zero`: 0 is allowed below min and means "as the ground floor". */
@@ -22,6 +27,21 @@ export const FIELDS = {
   halfStorey: {bool: true},
   roofType: {options: ["gable", "hip"]},
   ridge: {options: ["width", "depth"]},
+  winFront: {min: 0, max: 8, int: true},
+  winBack: {min: 0, max: 8, int: true},
+  winLeft: {min: 0, max: 8, int: true},
+  winRight: {min: 0, max: 8, int: true},
+  winW: {min: 0.4, max: 2.5},
+  winH: {min: 0.4, max: 2.4},
+  sill: {min: 0.2, max: 2},
+  winStyle: {options: ["single", "two", "six"]},
+  door: {bool: true},
+  doorWall: {options: ["front", "back", "left", "right"]},
+  doorPos: {min: -1, max: 1},
+  doorW: {min: 0.7, max: 6},
+  doorH: {min: 1.8, max: 5},
+  body: {options: ["solid", "hollow"]},
+  shell: {min: 1.2, max: 5},
 };
 
 /** Settings as the core uses them: every field present and in range, unknown keys dropped. */

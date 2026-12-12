@@ -11,7 +11,8 @@ const HOUSES = {
   "hip, square (a pyramid)": {roofType: "hip", width: 8, depth: 8},
   "ridge front to back": {ridge: "depth"},
   "1½-plan": {floors: 1, halfStorey: true, kneeWall: 1.2},
-  "no plinth, no overhang": {foundation: 0, overhang: 0},
+  // (no door: at ground level its recess would notch the base)
+  "no plinth, no overhang": {foundation: 0, overhang: 0, door: false},
   "smallest, flattest": {width: 2.5, depth: 2.5, floors: 1, floorHeight: 2.3, roofPitch: 5, overhang: 1.2},
   "largest, steepest": {width: 60, depth: 50, floors: 3, floorHeight: 12, roofPitch: 60, overhang: 1.2},
 };

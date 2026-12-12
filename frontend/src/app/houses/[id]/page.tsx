@@ -8,7 +8,7 @@ import { printerOf, SCALES, type Printer } from "@/lib/printer";
 import { SECTIONS, rangeOf, type Control } from "@/editor/fields";
 import { Preview, type PreviewHandle, type PreviewMesh } from "@/editor/Preview";
 import { sanitize } from "@/core/settings.mjs";
-import { fitsBed } from "@/core/house.mjs";
+import { fitsBed, houseWarnings } from "@/core/house.mjs";
 import { previewMeshes, exportParts, exportStl } from "@/core/index.mjs";
 
 type Settings = Record<string, unknown>;
@@ -152,6 +152,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
 
   if (!user) return null;
   const tooBig = view === "parts" ? sizes.filter(s => !fitsBed(s.size, printer.bed)) : [];
+  const warnings = p ? houseWarnings(p, { scale: printer.scale }) : [];
   return (
     <div className="editor-page">
       <div className="editor-bar">
@@ -192,6 +193,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
             <div className="ed-size" data-testid="sizes">
               {sizes.map(s => <div key={s.name}>{s.name}: {s.size.map(x => x.toFixed(1)).join(" × ")} mm</div>)}
               {tooBig.map(s => <div key={s.name} className="warn">{s.name} is larger than the build plate</div>)}
+              {warnings.map(w => <div key={w} className="warn">{w}</div>)}
             </div>
           </div>
         </div>

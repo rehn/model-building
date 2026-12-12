@@ -4,6 +4,9 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | Windows and the door come from building-creator-fs25's recipe fields (windows per wall and floor, size, sill, panes; one door with wall, place and size), spread along the walls by its `genRow` logic; single windows can't be moved by hand yet (F20) | Gets lit, printable houses soon; the opening list underneath can take hand-placed windows later |
+| 2026-12-12 | In a hollow body windows go through the wall with a 0.8 mm rebate inside for a clear sheet; the door stays a recess | A door hole would let light out where no window is |
+| 2026-12-12 | Frames, sills and glazing bars stand out at least 0.4 mm; glazing bars thinner than 0.4 mm at the chosen scale are left out, with a warning | What a 0.4 mm nozzle prints |
 | 2026-12-12 | From building-creator-fs25's Go API only accounts with password, invites, sessions and saved houses (`/api/houses`) were copied; Google sign-in, sign-in through fs25map-creator, API tokens and folders were left out | Less to keep up; each can be copied over later when needed |
 | 2026-12-12 | The printer settings (build plate, scale) belong to the user, not to a house, and are saved in the account (`/api/settings`) | One printer for all houses |
 | 2026-12-12 | Main use: lit model railway buildings at 1:87; also ornaments | Sets what the body and the windows must do |

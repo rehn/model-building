@@ -69,7 +69,8 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F3 | Foundation/plinth height (0 to 1.2 m), stepped out from the wall | MVP |
 | F4 | Roof: gable, hip, flat, lean-to; pitch 5 to 60°, ridge direction, overhang 0 to 1.2 m with a printable eave thickness | MVP |
 | F5 | Chimney: position and size, as a solid through the roof | MVP |
-| F6 | Windows and doors per wall: position, width, height, sill; auto-spread N windows along a wall | MVP |
+| F6 | Windows per wall and floor, spread along the wall clear of the door (count, width, height, sill, panes), gable windows in a half storey where they fit; one door with its wall, place and size | MVP |
+| F20 | Moving and sizing single windows and adding more doors | Later |
 | F7 | Openings with frame and sill in relief: in a solid body recesses (default 0.15 m deep at full scale), in a hollow body through-holes with a rebate inside for glazing (clear sheet glued from inside); optional glazing bars | MVP |
 | F8 | Extensions: up to 4 wings (L, T, U, Z) with own size, floors and pitch; valley or eave join as in `wingsOf()` | MVP |
 | F9 | Presets: at least 4 (villa 1½-plan, red farmhouse, bungalow with hip roof, garage) | MVP |
