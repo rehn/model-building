@@ -1,0 +1,13 @@
+# Decisions
+
+Every product and technical decision, newest first. A decision that changes a requirement also updates [PRD.md](PRD.md) in the same change.
+
+| Date | Decision | Why |
+| --- | --- | --- |
+| 2026-12-12 | Facades and roof get surface textures (boards, logs, brick, tiles, sheet metal) modelled as relief, so they show on the print; milestone M5 | Wanted on the printed model; STL carries no colour or image textures |
+| 2026-12-12 | The solid is built in the browser with manifold-3d (WASM); the Go API only stores accounts and houses | Instant preview, preview and export are the same mesh, no mature CSG library in Go. The server can run the same core in Node later if other programs need STL from the API |
+| 2026-12-12 | Accounts and a Go API, as in building-creator-fs25 | Houses saved per account |
+| 2026-12-12 | Code from building-creator-fs25 is copied into this repo, not shared as a package | Keeps the two projects independent |
+| 2026-12-12 | Default scale 1:87 (H0), custom scale possible | Main use is model railway scale |
+| 2026-12-12 | FDM printer, 0.4 mm nozzle, sets the minimum feature sizes | The printer type in use |
+| 2026-12-12 | The STL is for 3D printing | Sets the requirements: one manifold solid, printable details |
