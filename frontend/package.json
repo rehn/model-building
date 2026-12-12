@@ -3,11 +3,27 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
     "test": "node --test \"test/**/*.test.mjs\"",
     "stl": "node scripts/export-stl.mjs"
   },
   "dependencies": {
-    "manifold-3d": "3.5.5"
+    "jszip": "3.10.1",
+    "manifold-3d": "3.5.5",
+    "next": "16.4.6",
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/react": "^19.2",
+    "@types/react-dom": "^19.2",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3"
   },
   "engines": {
     "node": ">=20.9"

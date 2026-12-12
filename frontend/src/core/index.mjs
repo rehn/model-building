@@ -6,11 +6,12 @@ import { meshToStl } from "./stl.mjs";
 export { DEFAULTS, FIELDS, sanitize, floorsOf, wallTop } from "./settings.mjs";
 export { houseSolid, printModel, printParts, fitsBed, roofPoints, DEFAULT_SCALE, DEFAULT_BED, MIN_FEATURE_MM, PLINTH_OUT, ROOF_T } from "./house.mjs";
 export { meshToStl, readStl } from "./stl.mjs";
+export { PRESETS } from "./presets.mjs";
 
 let ready = null;
-/** The manifold-3d module, initialised once. */
-export function loadManifold() {
-  return ready || (ready = Module().then(M => (M.setup(), M)));
+/** The manifold-3d module, initialised once. `options` go to the module the first time (a browser may say where manifold.wasm is). */
+export function loadManifold(options) {
+  return ready || (ready = Module(options).then(M => (M.setup(), M)));
 }
 
 /** The house as binary STL bytes, with what a caller shows about it (mm). */
@@ -43,4 +44,34 @@ export async function exportParts(settings, {scale = DEFAULT_SCALE, bed = DEFAUL
     }
   } finally { for (const {solid} of parts) solid.delete(); }
   return {parts: out, warnings};
+}
+
+/** Space between parts laid out side by side (mm). */
+export const PART_GAP = 10;
+
+/**
+ * What the preview draws, in print mm: the house standing ("house"), or its print parts side by side along x as they
+ * lie on the plate ("parts"). [{name, positions (Float32Array, three corners per triangle), size}]
+ */
+export async function previewMeshes(settings, {scale = DEFAULT_SCALE, view = "house"} = {}) {
+  const M = await loadManifold(), soup = m => {
+    const {vertProperties: v, triVerts: t, numProp} = m.getMesh(), out = new Float32Array(t.length * 3);
+    for (let i = 0; i < t.length; i++) for (let j = 0; j < 3; j++) out[3 * i + j] = v[t[i] * numProp + j];
+    return out;
+  };
+  const size = m => { const b = m.boundingBox(); return [0, 1, 2].map(i => b.max[i] - b.min[i]); };
+  if (view !== "parts") {
+    const m = printModel(M, settings, {scale});
+    try { return [{name: "house", positions: soup(m), size: size(m)}]; } finally { m.delete(); }
+  }
+  const parts = printParts(M, settings, {scale}), out = [];
+  const total = parts.reduce((a, p) => a + size(p.solid)[0], 0) + PART_GAP * (parts.length - 1);
+  let x = -total / 2;
+  for (const {name, solid} of parts) {
+    const s = size(solid), moved = solid.translate([x + s[0] / 2, 0, 0]);
+    out.push({name, positions: soup(moved), size: s});
+    moved.delete(); solid.delete();
+    x += s[0] + PART_GAP;
+  }
+  return out;
 }

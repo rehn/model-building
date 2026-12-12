@@ -4,6 +4,8 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | From building-creator-fs25's Go API only accounts with password, invites, sessions and saved houses (`/api/houses`) were copied; Google sign-in, sign-in through fs25map-creator, API tokens and folders were left out | Less to keep up; each can be copied over later when needed |
+| 2026-12-12 | The printer settings (build plate, scale) belong to the user, not to a house, and are saved in the account (`/api/settings`) | One printer for all houses |
 | 2026-12-12 | Main use: lit model railway buildings at 1:87; also ornaments | Sets what the body and the windows must do |
 | 2026-12-12 | The body is a setting per house: solid (ornament, windows as recesses) or hollow (lighting, windows as through-holes with a glazing rebate); built in M3 with the openings, not M6 | Lighting needs both a hollow body and real window openings, so they are built together |
 | 2026-12-12 | A hollow body is open at the base and at the top, with walls at least 1.2 mm (default 2.0 mm) in print | Open base: room for an LED and cables out through the layout; open top: no inside ceiling that would need support; thick enough walls keep the light in the windows |

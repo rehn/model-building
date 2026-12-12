@@ -75,3 +75,13 @@ test("random settings always give closed parts that make the whole house", async
     await checkParts(`case ${i} ${JSON.stringify(settings)}`, settings, [50, 87, 160][Math.floor(r() * 3)]);
   }
 });
+
+test("preview: the house as one mesh, or its parts side by side without touching", async () => {
+  const {previewMeshes, PART_GAP} = await import("../src/core/index.mjs");
+  const [house] = await previewMeshes({}, {view: "house"});
+  assert.ok(house.positions.length > 0 && house.positions.length % 9 === 0);
+  const parts = await previewMeshes({roofType: "hip"}, {view: "parts"});
+  assert.equal(parts.length, 5);
+  const spans = parts.map(p => { const xs = p.positions.filter((_, i) => i % 3 === 0); return [Math.min(...xs), Math.max(...xs)]; });
+  for (let i = 1; i < spans.length; i++) assert.ok(spans[i][0] - spans[i - 1][1] >= PART_GAP - 1e-3, `gap before part ${i}`);
+});
