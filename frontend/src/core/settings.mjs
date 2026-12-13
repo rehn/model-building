@@ -1,3 +1,5 @@
+import { cleanWings } from "./wings.mjs";
+
 // The house's settings. Names, defaults and ranges follow building-creator-fs25 (model.mjs DEFAULTS and SCHEMA),
 // so its presets and saves can be copied over.
 
@@ -14,6 +16,8 @@ export const DEFAULTS = {
   door: true, doorWall: "front", doorPos: 0, doorW: 1.0, doorH: 2.1,
   // solid (an ornament: windows are recesses) or hollow (to light: a shell, windows are holes); shell in print mm
   body: "solid", shell: 2.0,
+  // extensions on the walls (wings.mjs cleans them)
+  wings: [],
 };
 
 /** Numbers: [min, max]; `zero`: 0 is allowed below min and means "as the ground floor". */
@@ -56,6 +60,12 @@ export const FIELDS = {
 
 /** Settings as the core uses them: every field present and in range, unknown keys dropped. */
 export function sanitize(obj) {
+  const p = sanitizeFields(obj);
+  p.wings = cleanWings(obj && obj.wings);
+  return p;
+}
+
+function sanitizeFields(obj) {
   const src = obj && typeof obj === "object" ? obj : {}, out = {};
   for (const [k, f] of Object.entries(FIELDS)) {
     const v = src[k], d = DEFAULTS[k];

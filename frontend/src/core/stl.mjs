@@ -32,3 +32,19 @@ export function readStl(bytes) {
   }
   return out;
 }
+
+/**
+ * How many edges of a binary STL are not closed (each edge needs exactly one triangle on each side, the other way
+ * round), with its corners welded by their exact float32 values, as a slicer reads them. 0: a closed solid.
+ */
+export function openEdges(bytes) {
+  const tris = readStl(bytes), ids = new Map(), edges = new Map();
+  const id = q => { const k = q.join(","); if (!ids.has(k)) ids.set(k, ids.size); return ids.get(k); };
+  for (const t of tris) {
+    const v = t.map(id);
+    for (let j = 0; j < 3; j++) { const k = `${v[j]}>${v[(j + 1) % 3]}`; edges.set(k, (edges.get(k) || 0) + 1); }
+  }
+  let open = 0;
+  for (const [k, n] of edges) { const [a, b] = k.split(">"); if (n !== 1 || edges.get(`${b}>${a}`) !== 1) open++; }
+  return open;
+}
