@@ -1,11 +1,14 @@
 // The core's entry: settings in, a printable STL out. Pure, no DOM: runs in the browser and in Node.
 import Module from "manifold-3d";
 import { printModel, printParts, placedInserts, placedChimney, fitsBed, DEFAULT_SCALE, DEFAULT_BED, DEFAULT_FIT } from "./house.mjs";
-import { meshToStl } from "./stl.mjs";
+import { meshToStl, openEdges } from "./stl.mjs";
 
 export { DEFAULTS, FIELDS, sanitize, floorsOf, wallTop } from "./settings.mjs";
 export { houseSolid, printModel, printParts, placedInserts, placedChimney, fitsBed, houseWarnings, roofPoints, DEFAULT_SCALE, DEFAULT_BED, DEFAULT_FIT, MIN_FEATURE_MM, PLINTH_OUT, ROOF_T } from "./house.mjs";
-export { meshToStl, readStl } from "./stl.mjs";
+export { meshToStl, readStl, openEdges } from "./stl.mjs";
+
+// (a rare meeting of faces can still leave an edge the STL can't close: said, so the slicer's repair can be asked for)
+const openWarning = (name, n) => `${name}: ${n} edge${n > 1 ? "s" : ""} of the STL ${n > 1 ? "are" : "is"} not closed; let the slicer repair it.`;
 export { PRESETS } from "./presets.mjs";
 
 let ready = null;
@@ -21,10 +24,10 @@ export async function exportStl(settings, {scale = DEFAULT_SCALE, fit = DEFAULT_
   try {
     const status = m.status();
     if (status !== "NoError") throw new Error(`the solid is not valid: ${status}`);
-    const b = m.boundingBox();
+    const b = m.boundingBox(), stl = meshToStl(m.getMesh()), open = openEdges(stl);
     return {
-      stl: meshToStl(m.getMesh()), triangles: m.numTri(), volume: m.volume(),
-      size: [0, 1, 2].map(i => b.max[i] - b.min[i]),
+      stl, triangles: m.numTri(), volume: m.volume(),
+      size: [0, 1, 2].map(i => b.max[i] - b.min[i]), warnings: open ? [openWarning("The house", open)] : [],
     };
   } finally { m.delete(); }
 }
@@ -38,11 +41,13 @@ export async function exportStl(settings, {scale = DEFAULT_SCALE, fit = DEFAULT_
 export async function exportParts(settings, {scale = DEFAULT_SCALE, bed = DEFAULT_BED, fit = DEFAULT_FIT, supports = true} = {}) {
   const M = await loadManifold(), parts = printParts(M, settings, {scale, fit, supports}), out = [], warnings = [];
   try {
-    for (const {name, count, solid} of parts) {
-      const status = solid.status();
+    for (const part of parts) {
+      const {name, count, solid} = part, status = solid.status();
       if (status !== "NoError") throw new Error(`${name}: the solid is not valid: ${status}`);
       const b = solid.boundingBox(), size = [0, 1, 2].map(i => b.max[i] - b.min[i]);
-      out.push({name, count, stl: meshToStl(solid.getMesh()), triangles: solid.numTri(), volume: solid.volume(), size});
+      const stl = meshToStl(solid.getMesh()), open = openEdges(stl);
+      if (open) warnings.push(openWarning(name, open));
+      out.push({name, count, stl, triangles: solid.numTri(), volume: solid.volume(), size});
       if (!fitsBed(size, bed)) warnings.push(`${name} is ${size[0].toFixed(0)} x ${size[1].toFixed(0)} mm, larger than the build plate (${bed[0]} x ${bed[1]} mm)`);
     }
   } finally { for (const {solid} of parts) solid.delete(); }

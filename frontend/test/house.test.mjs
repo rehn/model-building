@@ -81,3 +81,13 @@ test("presets are closed solids, in one piece and in parts", async () => {
     for (const part of (await exportParts(settings)).parts) solidOk(`${name}, ${part.name}`, part);
   }
 });
+
+test("openEdges: 0 for a closed STL, more when a triangle is missing", async () => {
+  const {openEdges} = await import("../src/core/index.mjs"), {stl} = await exportStl({});
+  assert.equal(openEdges(stl), 0);
+  // the same STL with its last triangle left out
+  const cut = stl.slice(0, stl.length - 50);
+  new DataView(cut.buffer, cut.byteOffset).setUint32(80, (stl.length - 84) / 50 - 1, true);
+  assert.equal(openEdges(cut), 3);
+  assert.deepEqual((await exportStl({})).warnings, []);
+});

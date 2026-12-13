@@ -4,6 +4,10 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-12 | Wings stand on the house only (not on other wings), without a half storey and with the house's floor heights; windows on a wing's end and sides by count per floor. The rest of building-creator-fs25's wing settings later (F22) | Covers L, T, U and Z houses now; nesting and sections add much for little |
+| 2026-12-12 | A valley wing's roof reaches to the house's ridge inside the house's walls and is clipped there; the roofs are joined by CSG and each face cut out as a flat part | The valleys come out of the union exactly, and every part still lies flat |
+| 2026-12-12 | A wing's walls, plinth and roof sit 5 mm (0.06 mm at 1:87) lower than the house's at the same height | Two faces in one plane can leave flat triangles or edges an STL can't close |
+| 2026-12-12 | The export checks every STL for open edges and warns which part to let the slicer repair | In rare meetings of faces (about 3 in 7,650 files of ordinary houses in testing) a corner is still pinched; better said than silently broken |
 | 2026-12-12 | M4 is done in two pull requests: flat and lean-to roofs and the chimney first, then the wings | The wings are the largest and riskiest part; smaller steps are easier to review and test print |
 | 2026-12-12 | The chimney is a part of its own, printed upside down on its cap, its foot shaped to the roof where it stands, glued on; no hole in the roof | To paint it apart like the windows; no support, and it fits any roof type |
 | 2026-12-12 | Flat and lean-to roofs as building-creator-fs25: roofType flat, roofTilt 0 to 30°, tiltHigh the wall it rises towards; 30 cm thick when flat, 14 cm when leaning | Same settings, so its houses can be copied |

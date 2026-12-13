@@ -26,7 +26,8 @@ const settings = input ? JSON.parse(readFileSync(input, "utf8")) : {};
 const mm = size => size.map(x => x.toFixed(1)).join(" x ") + " mm";
 const base = out.replace(/\.stl$/i, ""), {parts, warnings} = await exportParts(settings, {scale, bed, fit, supports});
 if (whole) {
-  const {stl, triangles, size} = await exportStl(settings, {scale, fit, supports});
+  const {stl, triangles, size, warnings: own} = await exportStl(settings, {scale, fit, supports});
+  warnings.push(...own);
   writeFileSync(out, stl);
   console.log(`${out}: 1:${scale}, ${mm(size)}, ${triangles} triangles`);
 }

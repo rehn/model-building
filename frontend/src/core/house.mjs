@@ -2,6 +2,7 @@
 // origin at the centre of the footprint on the ground; printModel and printParts scale to print millimetres.
 import { sanitize, wallTop } from "./settings.mjs";
 import { layoutOpenings, wallFrames } from "./openings.mjs";
+import { wingsOf, INTO } from "./wings.mjs";
 
 /** How far the plinth stands out from the walls (as building-creator-fs25's PLINTH_OUT). */
 export const PLINTH_OUT = 0.06;
@@ -20,6 +21,12 @@ export const REBATE_MM = 0.8;
 /** Breakaway supports in the holes of a hollow body (print mm): a rib's thickness, the room between ribs, and the gap
  * between a rib and the hole's top (one layer). */
 export const SUPPORT_RIB_MM = 0.8, SUPPORT_PITCH_MM = 4, SUPPORT_GAP_MM = 0.2;
+/** The smallest pane of a window insert (m); smaller, the bars around it are left out. */
+const MIN_PANE = 0.03;
+/** How much lower a wing's eaves (or flat roof) are than the house's at the same height (m): 0.06 mm at 1:87. */
+const LOWER = 0.005;
+/** A component smaller than this (m³, a cube of 0.1 mm at full scale) is a sliver left by cutting, not a part. */
+const SLIVER = 1e-12;
 /** How far the roof slab of a house in one piece reaches down into the body (m): 0.02 mm at 1:87. */
 const OVERLAP = 0.002;
 /** Build plate of a common FDM printer (mm), used when none is given. */
@@ -89,26 +96,101 @@ export function roofShape(p, top, scale) {
 function volumes(M, p, scale, fit, supports, keep) {
   const {Manifold} = M;
   const box = (x0, y0, z0, x1, y1, z1) => keep(Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]));
-  const W = p.width / 2, D = p.depth / 2, top = wallTop(p);
+  const W = p.width / 2, D = p.depth / 2, top = wallTop(p), e = p.shell * scale / 1000;
   // (at small scales the roof is thickened so its edges still print: roofShape)
   const roof = roofShape(p, top, scale);
   const outer = keep(Manifold.hull(roof.points));
   // everything under the roof's underside
   const under = keep(outer.translate([0, 0, -roof.tv]));
   const column = box(-W, -D, 0, W, D, roof.zTop + 1);
-  const walls = [box(-W, -D, 0, W, D, top), keep(under.intersect(column))];
-  if (p.foundation > 0) walls.push(box(-W - PLINTH_OUT, -D - PLINTH_OUT, 0, W + PLINTH_OUT, D + PLINTH_OUT, p.foundation));
-  let body = keep(Manifold.union(walls));
-  if (p.body === "hollow") {
-    // a shell open at the base and the top (no ceiling inside that would need support); the roof rests on the wall tops
-    const e = p.shell * scale / 1000;
-    body = keep(body.subtract(box(-W + e, -D + e, -1, W - e, D - e, roof.zTop + 1)));
+  const parts = [box(-W, -D, 0, W, D, top), keep(under.intersect(column))], inner = [];
+  if (p.foundation > 0) parts.push(box(-W - PLINTH_OUT, -D - PLINTH_OUT, 0, W + PLINTH_OUT, D + PLINTH_OUT, p.foundation));
+  inner.push(box(-W + e, -D + e, -1, W - e, D - e, roof.zTop + 1));
+  // the wings: walls and plinth reaching INTO the house's wall; their attic under their own roof, also where it reaches into the house's
+  const wings = wingsOf(p).wings.map(w => wingRoof(M, p, w, scale, keep));
+  // A wing's roof reaching into the house (a valley's, up to the house's ridge) stays inside the house's walls there:
+  // past them, under the house's eaves or verge, its own eaves would stick out.
+  for (const r of wings) {
+    r.outer = keep(r.outer.intersect(keep(Manifold.union([column, r.clip]))));
+    r.under = keep(r.outer.translate([0, 0, -r.tv]));
   }
+  for (const {w, under: uw, column: cw, zTop} of wings) {
+    const wb = (s0, s1, d0, d1, z0, z1) => keep(Manifold.hull([[s0, d0], [s1, d0], [s1, d1], [s0, d1]].flatMap(([s, d]) => [[...w.at(s, d), z0], [...w.at(s, d), z1]])));
+    // (its wall tops and plinth LOWER than the house's, like its roof, so none of their faces lie in the house's planes)
+    parts.push(wb(w.s0, w.s1, -INTO, w.wd, 0, w.top - LOWER), keep(uw.intersect(keep(Manifold.union([cw, column])))));
+    if (p.foundation > LOWER) parts.push(wb(w.s0 - PLINTH_OUT, w.s1 + PLINTH_OUT, -INTO, w.wd + PLINTH_OUT, 0, p.foundation - LOWER));
+    // hollow: its inside opens into the house's, through the house's wall
+    inner.push(wb(w.s0 + e, w.s1 - e, -e - 0.01, w.wd - e, -1, Math.max(zTop, roof.zTop) + 1));
+  }
+  let body = keep(Manifold.union(parts));
+  // hollow: a shell open at the base and the top (no ceiling inside that would need support); the roof rests on the wall tops
+  if (p.body === "hollow") body = keep(body.subtract(keep(Manifold.union(inner))));
   const cut = openingCuts(M, p, scale, fit, keep);
   if (cut.length) body = keep(body.subtract(keep(Manifold.union(cut))));
   const ribs = supports ? openingSupports(M, p, scale, fit, keep) : [];
   if (ribs.length) body = keep(Manifold.union([body, ...ribs]));
-  return {roof, outer, under, body};
+  const inset = box(-W + INTO, -D + INTO, 0, W - INTO, D - INTO, roof.zTop + 1);
+  return {roof, outer, under, column, inset, body, wings};
+}
+
+/**
+ * A wing's roof, as roofShape's for the house: outer volume, under it, its column (the wing's plan, up high), its top
+ * and its faces as parts. A pitched one has its ridge along the wing, from dStart (the house's ridge for a valley) out
+ * over its end; a flat one is a slab on its walls.
+ */
+function wingRoof(M, p, w, scale, keep) {
+  const {Manifold} = M, o = p.overhang, thick = t => Math.max(t, MIN_FEATURE_MM * scale / 1000);
+  const P = (s, d, z) => [...w.at(s, d), z], plan = (s0, s1, d0, d1) => [[s0, d0], [s1, d0], [s1, d1], [s0, d1]].map(([s, d]) => w.at(s, d));
+  const sA = w.s0 - o, sB = w.s1 + o, d1 = w.wd + o, points = [];
+  let tv, zTop, faces;
+  // (a wing's roof sits LOWER than the house's would at the same height: two roofs as high meet with faces in one plane,
+  // which leaves flat triangles where they cross)
+  if (w.type === "flat") {
+    tv = thick(FLAT_T);
+    for (const s of [sA, sB]) for (const d of [w.dStart, d1]) points.push(P(s, d, w.top - LOWER), P(s, d, w.top + tv - LOWER));
+    zTop = w.top + tv - LOWER;
+    faces = [{name: `wing${w.id}-roof`, poly: plan(sA - 1, sB + 1, w.dStart - 1, d1 + 1), side: [0, 0], angle: 0}];
+  } else {
+    tv = thick(ROOF_T) / Math.cos(w.pitch * Math.PI / 180);
+    const zLow = w.top - o * w.tanW - LOWER;
+    zTop = w.top + w.ww / 2 * w.tanW + tv;
+    for (const d of [w.dStart, d1]) {
+      for (const s of [sA, sB]) points.push(P(s, d, zLow), P(s, d, zLow + tv));
+      points.push(P(w.sc, d, zTop));
+    }
+    // two faces, either side of its ridge, falling towards the wing's sides
+    const side = sign => [sign * w.m.u[0] + 0, sign * w.m.u[1] + 0];
+    faces = [[-1, sA - 1, w.sc], [1, w.sc, sB + 1]].map(([sign, a, b]) =>
+      ({name: `wing${w.id}-roof-${SIDE_NAMES[side(sign).join(",")]}`, poly: plan(a, b, w.dStart - 1, d1 + 1), side: side(sign), angle: w.pitch}));
+  }
+  const outer = keep(Manifold.hull(points));
+  const prism = pts => keep(Manifold.hull(pts.flatMap(([x, y]) => [[x, y, -1], [x, y, zTop + 100]])));
+  const column = prism(plan(w.s0, w.s1, -INTO, w.wd));
+  // its roof's plan outside the house's wall, reaching INTO the wall: with the house's walls, what its roof is clipped to
+  // (from inside the wall, so no cut lies in the wall's plane)
+  const clip = prism(plan(sA, sB, -INTO, d1 + 1));
+  return {w, outer, under: keep(outer.translate([0, 0, -tv])), tv, column, clip, zTop, faces};
+}
+
+/**
+ * The roof as slabs: the house's, and each wing's where it is not the house's. The house's has holes where a wing's attic
+ * reaches into it; a wing's stops at the house's roof and wall. `sink` lowers what the slabs are cut by, so in the house
+ * in one piece they reach into the body (and a wing's slab into the house's) instead of only touching.
+ */
+function roofSlabs(M, v, body, sink, keep) {
+  const {Manifold} = M, down = m => sink ? keep(m.translate([0, 0, -sink])) : m;
+  const wingUnder = v.wings.map(r => down(r.under));
+  // (the house's attic as it cuts a wing's roof stops INTO inside its walls: ending in the walls' plane, it would leave
+  // the wing's roof touching the wall there instead of reaching into it)
+  const houseSlab = keep(v.outer.subtract(v.under)), houseAttic = keep(down(v.under).intersect(v.inset));
+  const main = keep(v.outer.subtract(keep(Manifold.union([down(v.under), ...wingUnder]))));
+  const wings = v.wings.map(r => {
+    let slab = keep(r.outer.subtract(keep(Manifold.union([down(r.under), houseAttic]))));
+    // (as parts it is cut by the house's slab and the body, which it would otherwise overlap)
+    if (!sink) slab = keep(keep(slab.subtract(houseSlab)).subtract(body));
+    return {r, slab};
+  });
+  return {main, wings};
 }
 
 /** Sizes of the window and door inserts at this scale (m), and the fit between an insert and its opening. */
@@ -197,9 +279,11 @@ function insertSolid(M, q, z, keep) {
   // the plug starts inside the flange, so the two share no face
   const solid = keep(Manifold.union([slab(face, 0, z.ft), slab(rect(0, 0, w, h), z.ft / 2, z.ft + plug)]));
   // the panes are cut through it all at once; what stays between them is the glazing bars
-  const x0 = z.fw, x1 = w - z.fw, y0 = z.fw, y1 = h - z.fw, b = BAR / 2, mx = (x0 + x1) / 2;
-  const cols = !z.bars || q.style === "single" ? [[x0, x1]] : [[x0, mx - b], [mx + b, x1]];
-  const rows = z.bars && q.style === "six" ? [[y0, y0 + (y1 - y0) / 3 - b], [y0 + (y1 - y0) / 3 + b, y0 + 2 * (y1 - y0) / 3 - b], [y0 + 2 * (y1 - y0) / 3 + b, y1]] : [[y0, y1]];
+  const x0 = z.fw, x1 = w - z.fw, y0 = z.fw, y1 = h - z.fw, b = BAR / 2;
+  // a window too small for its frame at this scale is blind; the bars only where the panes between them still have room
+  if (x1 - x0 < MIN_PANE || y1 - y0 < MIN_PANE) return solid;
+  const split = (a, c, n) => n === 1 || (c - a) / n - 2 * b < MIN_PANE ? [[a, c]] : Array.from({length: n}, (_, i) => [a + (c - a) * i / n + (i ? b : 0), a + (c - a) * (i + 1) / n - (i < n - 1 ? b : 0)]);
+  const cols = split(x0, x1, z.bars && q.style !== "single" ? 2 : 1), rows = split(y0, y1, z.bars && q.style === "six" ? 3 : 1);
   const panes = cols.flatMap(([a, c]) => rows.map(([d, e]) => slab(rect(a, d, c, e), -1, z.ft + plug + 1)));
   return keep(solid.subtract(keep(Manifold.union(panes))));
 }
@@ -262,18 +346,31 @@ export function houseWarnings(settings, {scale = DEFAULT_SCALE} = {}) {
 const deleteAll = list => { for (const m of list) m.delete(); };
 
 /**
+ * The solid without the empty slivers that cutting can leave (components of no volume, touching the rest along an
+ * edge): an STL can't keep such an edge closed. A new Manifold.
+ */
+function withoutSlivers(M, m) {
+  const comps = m.decompose(), keep = comps.filter(c => Math.abs(c.volume()) > SLIVER);
+  const out = keep.length === comps.length ? m.translate([0, 0, 0]) : M.Manifold.compose(keep);
+  for (const c of comps) c.delete();
+  return out;
+}
+
+/**
  * The house in metres as one Manifold, with empty openings for the window and door inserts (printed apart, see
  * printParts), and breakaway supports in them unless `supports` is false. `M` is the initialised manifold-3d module.
  */
 export function houseSolid(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT, supports = true, chimney = true} = {}) {
   const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m);
-  const {roof, outer, under, body} = volumes(M, p, scale, fit, supports, keep);
-  // The body up to the roof's underside, and the roof slab on it (over the walls, and the overhang). The slab reaches
-  // OVERLAP into the body: resting exactly on it, the union may keep them as two solids touching, which an STL can't.
-  const chim = chimney ? chimneySolid(M, p, roof, outer, OVERLAP, keep) : null;
-  const solid = M.Manifold.union([body, keep(outer.subtract(keep(under.translate([0, 0, -OVERLAP])))), ...(chim ? [chim] : [])]);
+  const v = volumes(M, p, scale, fit, supports, keep);
+  // The body up to the roof's underside, and the roof slabs on it (over the walls, and the overhang). The slabs reach
+  // OVERLAP into the body: resting exactly on it, the union may keep them as solids touching, which an STL can't.
+  const slabs = roofSlabs(M, v, v.body, OVERLAP, keep);
+  const chim = chimney ? chimneySolid(M, p, v.roof, v.outer, OVERLAP, keep) : null;
+  const solid = keep(M.Manifold.union([v.body, slabs.main, ...slabs.wings.map(x => x.slab), ...(chim ? [chim] : [])]));
+  const clean = withoutSlivers(M, solid);
   deleteAll(tmp);
-  return solid;
+  return clean;
 }
 
 /** The house in print millimetres at 1:scale, standing on z = 0. */
@@ -330,22 +427,26 @@ const SIDE_NAMES = {"0,-1": "front", "0,1": "back", "-1,0": "left", "1,0": "righ
  */
 export function printParts(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT, supports = true} = {}) {
   const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m), {Manifold} = M;
-  const {roof, outer, under, body} = volumes(M, p, scale, fit, supports, keep);
+  const v = volumes(M, p, scale, fit, supports, keep), {roof, outer, body} = v;
   const k = 1000 / scale;
   const parts = [{name: "body", solid: body}];
-  const slab = keep(outer.subtract(under));
-  for (const f of roof.faces) {
-    const prism = keep(Manifold.hull(f.poly.flatMap(([x, y]) => [[x, y, -1], [x, y, roof.zTop + 1]])));
+  const slabs = roofSlabs(M, v, body, 0, keep);
+  const zTop = Math.max(roof.zTop, ...v.wings.map(r => r.zTop));
+  const faces = [...roof.faces.map(f => ({f, slab: slabs.main})), ...slabs.wings.flatMap(({r, slab}) => r.faces.map(f => ({f, slab})))];
+  for (const {f, slab} of faces) {
+    const prism = keep(Manifold.hull(f.poly.flatMap(([x, y]) => [[x, y, -1], [x, y, zTop + 1]])));
+    const piece = keep(slab.intersect(prism));
+    if (piece.isEmpty()) continue;
     // tilting about the other axis by the face's angle, towards the side it falls to, lays it flat, outside up
     const [dx, dy] = f.side, a = f.angle;
-    parts.push({name: f.name, solid: keep(keep(slab.intersect(prism)).rotate([dy * a, -dx * a, 0]))});
+    parts.push({name: f.name, solid: keep(piece.rotate([dy * a, -dx * a, 0]))});
   }
   const chim = chimneySolid(M, p, roof, outer, 0, keep);
   // the chimney prints upside down, on its cap: it narrows going up, and its foot, shaped to the roof, comes last
   if (chim) parts.push({name: "chimney", solid: keep(chim.rotate([180, 0, 0]))});
   for (const k of houseInserts(M, p, scale, fit, keep)) parts.push({name: k.name, count: k.count, solid: k.solid});
   const out = parts.map(({name, count = 1, solid}) => {
-    const mm = keep(solid.scale(k)), b = mm.boundingBox();
+    const mm = keep(keep(withoutSlivers(M, solid)).scale(k)), b = mm.boundingBox();
     return {name, count, solid: mm.translate([-(b.min[0] + b.max[0]) / 2, -(b.min[1] + b.max[1]) / 2, -b.min[2]])};
   });
   deleteAll(tmp);

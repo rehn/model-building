@@ -72,7 +72,8 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F6 | Windows per wall and floor, spread along the wall clear of the door (count, width, height, sill, panes), gable windows in a half storey where they fit; one door with its wall, place and size | MVP |
 | F20 | Moving and sizing single windows and adding more doors | Later |
 | F7 | Windows and doors are inserts printed apart, to paint or print in another colour, one STL per kind and size with how many to print in its name. A window insert (frame, sill, glazing bars) prints on its front, a door insert (frame and leaf) on its back. The wall has an opening the size of the insert plus a fit (default 0.2 mm each side, a printer setting): a recess in a solid body, a hole in a hollow one with a rebate inside each window for a clear sheet | MVP |
-| F8 | Extensions: up to 4 wings (L, T, U, Z) with own size, floors and pitch; valley or eave join as in `wingsOf()` | MVP |
+| F8 | Extensions: up to 4 wings on the house's walls (L, T, U, Z), each with its wall, place, width, depth, floors, pitch and windows on its end and sides; its roof meets the house's in a valley, runs up under the eaves when lower, is an annex under a gable, or flat under a flat roof (building-creator-fs25's `wingsOf()` rules); each roof face a flat part | MVP |
+| F22 | Wings on wings, a half storey in a wing, and floor heights of its own | Later |
 | F9 | Presets: at least 4 (villa 1½-plan, red farmhouse, bungalow with hip roof, garage) | MVP |
 | F10 | Live 3D preview with orbit, and a print-scale size readout in mm | MVP |
 | F11 | Export binary STL in mm at 1:87 (H0) by default, or a custom scale | MVP |

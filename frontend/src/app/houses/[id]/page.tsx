@@ -7,6 +7,7 @@ import { useUser } from "@/lib/useUser";
 import { printerOf, SCALES, type Printer } from "@/lib/printer";
 import { SECTIONS, rangeOf, type Control } from "@/editor/fields";
 import { Preview, type PreviewHandle, type PreviewMesh } from "@/editor/Preview";
+import { Wings } from "@/editor/Wings";
 import { sanitize } from "@/core/settings.mjs";
 import { fitsBed, houseWarnings } from "@/core/house.mjs";
 import { previewMeshes, exportParts, exportStl } from "@/core/index.mjs";
@@ -130,15 +131,18 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
     setBusy(whole ? "whole" : "parts");
     try {
       const base = slug(name), zip = new JSZip(), opts = { scale: printer.scale, bed: printer.bed, fit: printer.fit, supports: printer.supports };
-      const { parts } = await exportParts(p, opts);
+      const { parts, warnings } = await exportParts(p, opts), said = [...warnings];
       if (whole) {
         // the house in one piece, and its window and door inserts, which are always printed apart
-        zip.file(`${base}.stl`, (await exportStl(p, opts)).stl);
+        const one = await exportStl(p, opts);
+        zip.file(`${base}.stl`, one.stl);
+        said.push(...one.warnings);
         for (const part of parts.filter(x => /^(window|door)-/.test(x.name))) zip.file(`${base}-${part.name}.stl`, part.stl);
       } else {
         for (const part of parts) zip.file(`${base}-${part.name}.stl`, part.stl);
       }
       download(`${base}-${whole ? "one-piece" : "parts"}.zip`, await zip.generateAsync({ type: "blob" }));
+      if (said.length) { setStatus(said.join(" ")); setBad(true); }
     } catch (e) {
       setStatus(`Export failed: ${e instanceof Error ? e.message : e}`);
       setBad(true);
@@ -173,6 +177,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
                 {s.controls.map(c => <Field key={c.k} c={c} p={p} set={set} />)}
               </section>
             ))}
+            <Wings wings={p.wings as Parameters<typeof Wings>[0]["wings"]} set={w => set("wings", w)} />
             <section>
               <h3>Print</h3>
               <label className="field"><span>Scale</span>
