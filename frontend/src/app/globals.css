@@ -134,7 +134,24 @@ html:has(.editor-page) { overscroll-behavior: none; }
 .ed-overlay { position: absolute; left: 12px; top: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .ed-size { position: absolute; left: 12px; bottom: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .warn { color: var(--accent); font-size: 13.5px; margin: 6px 0; }
-.wing { border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; margin: 10px 0; background: var(--field); }
+/* the house as a tree (Structure), as building-creator-fs25's */
+.tree { list-style: none; margin: 0 0 10px; padding: 0; }
+.tree .tnode { display: flex; align-items: center; gap: 2px; margin-left: calc(var(--d, 0) * 14px); padding: 1px 0; }
+.tree .caret { width: 22px; flex: none; text-align: center; background: none; border: 0; padding: 2px 0; color: var(--muted); cursor: pointer; font-size: 12px; }
+.tree .caret[aria-hidden] { display: inline-block; height: 1px; }
+.tree .tbtn { flex: 1; min-width: 0; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; padding: 3px 8px; font-size: 14px; color: var(--ink); }
+.tree .tbtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.tree .tbtn[aria-pressed=true] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); font-weight: 600; }
+.tree .tbtn small { color: var(--muted); font-weight: 400; }
+.tree .t-house > .tbtn, .tree .t-wing > .tbtn { font-weight: 600; }
+.tree .t-wall > .tbtn, .tree .t-floor > .tbtn { color: var(--muted); }
+.tree .t-wall > .tbtn[aria-pressed=true] { color: var(--ink); }
+.tree .t-off > .tbtn { text-decoration: line-through; }
+.tree .tlabel { padding: 3px 8px; font-size: 14px; color: var(--muted); }
+.tree .twarn { margin-left: 4px; flex: none; cursor: help; color: var(--accent); font-size: 15px; line-height: 1; }
+.tchosen { font-size: 15px; margin: 4px 0; }
+.tdetail { border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; margin: 6px 0 10px; background: var(--field); }
+.tactions { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 @media (max-width: 820px) {
   .ed { grid-template-columns: 1fr; grid-template-rows: 45dvh auto; }
   .ed-stage { grid-row: 1; }

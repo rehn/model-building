@@ -7,7 +7,7 @@ import { useUser } from "@/lib/useUser";
 import { printerOf, SCALES, type Printer } from "@/lib/printer";
 import { SECTIONS, rangeOf, type Control } from "@/editor/fields";
 import { Preview, type PreviewHandle, type PreviewMesh } from "@/editor/Preview";
-import { Wings } from "@/editor/Wings";
+import { Structure } from "@/editor/Structure";
 import { sanitize } from "@/core/settings.mjs";
 import { fitsBed, houseWarnings } from "@/core/house.mjs";
 import { previewMeshes, exportParts, exportStl } from "@/core/index.mjs";
@@ -120,11 +120,13 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   // (a change still waiting is saved when the page is left)
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); save(); } }, [save]);
 
-  const set = (k: string, v: unknown) => {
-    const next = { ...data, [k]: v };
+  // (saved with its windows, doors and extensions as the core has them: a house from before they were objects keeps them as they were first laid out)
+  const patch = (c: Settings) => {
+    const next = { ...data, windows: p?.windows, wings: p?.wings, ...c };
     setData(next);
     change({ data: next });
   };
+  const set = (k: string, v: unknown) => patch({ [k]: v });
 
   async function exportFiles(whole: boolean) {
     if (!p) return;
@@ -171,13 +173,13 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
       {!house || !p ? <p className="loading">{bad ? status : "Loading…"}</p> : (
         <div className="ed">
           <aside className="ed-panel">
+            <Structure p={p} patch={patch} />
             {SECTIONS.map(s => (
               <section key={s.title}>
                 <h3>{s.title}</h3>
                 {s.controls.map(c => <Field key={c.k} c={c} p={p} set={set} />)}
               </section>
             ))}
-            <Wings wings={p.wings as Parameters<typeof Wings>[0]["wings"]} set={w => set("wings", w)} />
             <section>
               <h3>Print</h3>
               <label className="field"><span>Scale</span>
