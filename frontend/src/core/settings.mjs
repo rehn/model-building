@@ -8,6 +8,8 @@ import { fromRecipe } from "./recipe.mjs";
 /** The facade's claddings and how its walls are split (cladding.mjs makes them; here, as every module needs them). */
 export const CLADDINGS = ["plaster", "lockpanel", "horizontal", "vertical", "log", "brick", "corrugated"];
 export const SPLITS = ["one", "floor", "height"];
+/** The roof's coverings, as building-creator-fs25's roofMaterial (roofing.mjs makes them). */
+export const ROOFINGS = ["plain", "tiles", "metal", "seamed", "corrugated"];
 
 export const DEFAULTS = {
   width: 10, depth: 7, floors: 2, floorHeight: 2.7, floor2Height: 0, floor3Height: 0,
@@ -22,6 +24,8 @@ export const DEFAULTS = {
   // the facade: its cladding as relief, the lower part's when split at the top of the ground floor or at a height
   // above the ground; board width and batten width as building-creator-fs25; relief depth in print mm (cladding.mjs)
   wallCladding: "plaster", wallSplit: "one", splitHeight: 2.7, lowerCladding: "plaster", panelSpacing: 0.2, battenWidth: 0.06, reliefDepth: 0.4,
+  // the roof's covering as relief on its upper side (roofing.mjs)
+  roofMaterial: "plain",
   // a wall's own cladding: {wall: {wallCladding, lowerCladding}}
   wallStyles: {},
   // extensions on the walls (wings.mjs cleans them)
@@ -59,6 +63,7 @@ export const FIELDS = {
   panelSpacing: {min: 0.12, max: 0.4},
   battenWidth: {min: 0.03, max: 0.1},
   reliefDepth: {min: 0.2, max: 1},
+  roofMaterial: {options: ROOFINGS},
   shell: {min: 1.2, max: 5},
 };
 

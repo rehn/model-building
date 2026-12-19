@@ -7,7 +7,7 @@ import { OPENING_RANGES, STYLES } from "@/core/openings.mjs";
 import { buildingTree, addOpening, duplicateOpening, removeOpening, changeOpening, addWing, duplicateWing, removeWing, wallChoices, floorChoices, wallName } from "@/core/tree.mjs";
 import { wallFrames } from "@/core/openings.mjs";
 import { claddingOf } from "@/core/cladding.mjs";
-import { CLADDING_OPTIONS } from "@/editor/fields";
+import { CLADDING_OPTIONS, ROOFING_OPTIONS } from "@/editor/fields";
 
 type Settings = Record<string, unknown>;
 type Opening = { id: number; type: "window" | "door"; wall: string; floor: number; pos: number; w: number; h: number; sill: number; style: string };
@@ -158,6 +158,12 @@ export function Structure({ p, patch, chosen, setChosen }: { p: Settings; patch:
         </label>
         {(w.wallSplit || p.wallSplit) === "height" && <Range label="Split height above the ground" value={w.splitHeight} min={0} max={10} step={0.05} unit=" m" zero="as the house" set={v => change("splitHeight", v === 0 || v >= 0.5 ? v : 0.5)} />}
         {(w.wallSplit || p.wallSplit) !== "one" && <CladdingSelect label="Lower part's cladding" value={w.lowerCladding} inherit="As the house" set={v => change("lowerCladding", v)} />}
+        <label className="field"><span>Roof covering</span>
+          <select value={w.roofMaterial} onChange={e => change("roofMaterial", e.target.value)}>
+            <option value="">As the house</option>
+            {ROOFING_OPTIONS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+          </select>
+        </label>
         <div className="tactions">
           <button type="button" onClick={() => apply(duplicateWing(p, w.id) as Result, wing)}>Duplicate</button>
           <button type="button" className="danger" onClick={() => { apply(removeWing(p, w.id) as Result); setChosen("house"); }}>Remove</button>

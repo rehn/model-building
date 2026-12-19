@@ -4,6 +4,7 @@ import { sanitize, wallTop } from "./settings.mjs";
 import { layoutOpenings, wallFrames, wingOfWall } from "./openings.mjs";
 import { wingsOf, INTO } from "./wings.mjs";
 import { reliefOf, reliefDepth, claddingWarnings } from "./cladding.mjs";
+import { roofingOf, roofPattern, roofEdge, roofingWarnings } from "./roofing.mjs";
 
 /** How far the plinth stands out from the walls (as building-creator-fs25's PLINTH_OUT). */
 export const PLINTH_OUT = 0.06;
@@ -107,7 +108,11 @@ function volumes(M, p, scale, fit, supports, keep) {
   // everything under the roof's underside
   const under = keep(outer.translate([0, 0, -roof.tv]));
   const column = box(-W, -D, 0, W, D, roof.zTop + 1);
-  const parts = [box(-W, -D, 0, W, D, top), keep(under.intersect(column))], inner = [];
+  // The walls and the attic as one: everything under the roof's underside, down to the ground, in the plan. (Walls and
+  // attic made apart and joined leave a seam along the walls' faces where the attic's underside met them; a groove of
+  // the facade's relief in its plane leaves edges an STL can't close.)
+  const down = (pts, tv) => keep(Manifold.hull(pts.flatMap(([x, y, z]) => [[x, y, z - tv], [x, y, -1]])));
+  const parts = [keep(down(roof.points, roof.tv).intersect(column))], inner = [];
   if (p.foundation > 0) parts.push(box(-W - PLINTH_OUT, -D - PLINTH_OUT, 0, W + PLINTH_OUT, D + PLINTH_OUT, p.foundation));
   inner.push(box(-W + e, -D + e, -1, W - e, D - e, roof.zTop + 1));
   // the wings: walls and plinth reaching INTO the house's wall; their attic under their own roof, also where it reaches into the house's
@@ -118,10 +123,11 @@ function volumes(M, p, scale, fit, supports, keep) {
     r.outer = keep(r.outer.intersect(keep(Manifold.union([column, r.clip]))));
     r.under = keep(r.outer.translate([0, 0, -r.tv]));
   }
-  for (const {w, under: uw, column: cw, zTop} of wings) {
+  for (const {w, under: uw, column: cw, zTop, points, tv} of wings) {
     const wb = (s0, s1, d0, d1, z0, z1) => keep(Manifold.hull([[s0, d0], [s1, d0], [s1, d1], [s0, d1]].flatMap(([s, d]) => [[...w.at(s, d), z0], [...w.at(s, d), z1]])));
     // (its wall tops and plinth LOWER than the house's, like its roof, so none of their faces lie in the house's planes)
-    parts.push(wb(w.s0, w.s1, -INTO, w.wd, 0, w.top - LOWER), keep(uw.intersect(keep(Manifold.union([cw, column])))));
+    // (its walls and attic as one, as the house's; and its attic where it reaches into the house)
+    parts.push(keep(down(points, tv).intersect(cw)), keep(uw.intersect(column)));
     if (p.foundation > LOWER) parts.push(wb(w.s0 - PLINTH_OUT, w.s1 + PLINTH_OUT, -INTO, w.wd + PLINTH_OUT, 0, p.foundation - LOWER));
     // hollow: its inside opens into the house's, through the house's wall
     inner.push(wb(w.s0 + e, w.s1 - e, -e - 0.01, w.wd - e, -1, Math.max(zTop, roof.zTop) + 1));
@@ -136,7 +142,7 @@ function volumes(M, p, scale, fit, supports, keep) {
   const ribs = supports ? openingSupports(M, p, scale, fit, keep) : [];
   if (ribs.length) body = keep(Manifold.union([body, ...ribs]));
   const inset = box(-W + INTO, -D + INTO, 0, W - INTO, D - INTO, roof.zTop + 1);
-  return {roof, outer, under, column, inset, body, wings};
+  return {roof, outer, under, column, inset, body, wings, roofRelief: roofReliefs(M, p, scale, roof, wings, keep)};
 }
 
 /**
@@ -175,7 +181,7 @@ function wingRoof(M, p, w, scale, keep) {
   // its roof's plan outside the house's wall, reaching INTO the wall: with the house's walls, what its roof is clipped to
   // (from inside the wall, so no cut lies in the wall's plane)
   const clip = prism(plan(sA, sB, -INTO, d1 + 1));
-  return {w, outer, under: keep(outer.translate([0, 0, -tv])), tv, column, clip, zTop, faces};
+  return {w, outer, points, under: keep(outer.translate([0, 0, -tv])), tv, column, clip, zTop, faces};
 }
 
 /**
@@ -190,13 +196,14 @@ function roofSlabs(M, v, body, sink, keep) {
   // the wing's roof touching the wall there instead of reaching into it)
   const houseSlab = keep(v.outer.subtract(v.under)), houseAttic = keep(down(v.under).intersect(v.inset));
   const main = keep(v.outer.subtract(keep(Manifold.union([down(v.under), ...wingUnder]))));
-  const wings = v.wings.map(r => {
+  const wings = v.wings.map((r, i) => {
     let slab = keep(r.outer.subtract(keep(Manifold.union([down(r.under), houseAttic]))));
     // (as parts it is cut by the house's slab and the body, which it would otherwise overlap)
     if (!sink) slab = keep(keep(slab.subtract(houseSlab)).subtract(body));
+    if (v.roofRelief.wings[i]) slab = keep(slab.subtract(v.roofRelief.wings[i]));
     return {r, slab};
   });
-  return {main, wings};
+  return {main: v.roofRelief.main ? keep(main.subtract(v.roofRelief.main)) : main, wings};
 }
 
 /**
@@ -232,23 +239,118 @@ function reliefCuts(M, p, scale, fit, roof, keep) {
     for (const band of bands) {
       let room = keep(rect([a, band.z0, b, band.z1]).intersect(cap));
       if (keepOut.length) room = keep(room.subtract(keep(CrossSection.union(keepOut.map(rect)))));
-      if (room.isEmpty()) continue;
-      if (band.rects.length) {
-        const grooves = keep(keep(CrossSection.union(band.rects.map(rect))).intersect(room));
-        if (!grooves.isEmpty()) cuts.push(place(keep(grooves.extrude(dep + out))));
-      }
-      if (band.vees.length) {
-        // a V groove: its point at the relief's depth, as wide as w at the face (and wider past it); longer than the
-        // band, so only the room ends it (two ends in one plane leave edges an STL can't close)
-        const t = dep + out, wide = w => w * t / dep / 2;
-        const vees = band.vees.map(({along, at, w}) => keep(Manifold.hull(along === "s"
-          ? [a - 1, b + 1].flatMap(s => [[s, at, 0], [s, at - wide(w), t], [s, at + wide(w), t]])
-          : [band.z0 - 1, band.z1 + 1].flatMap(z => [[at, z, 0], [at - wide(w), z, t], [at + wide(w), z, t]]))));
-        cuts.push(place(keep(keep(Manifold.union(vees)).intersect(keep(room.extrude(t + 1).translate([0, 0, -0.5]))))));
-      }
+      const g = grooves(M, room, band, dep, keep);
+      if (g) cuts.push(place(g));
     }
   }
   return cuts.length ? keep(Manifold.union(cuts)) : null;
+}
+
+/**
+ * The grooves of a pattern (a wall's cladding, cladding.mjs, or a roof face's covering, roofing.mjs) kept to `room`, a
+ * region of the face, as a solid in the face's own coordinates: x and y in its plane, z out of it from the relief's
+ * bottom (0) to past the face (dep). null if nothing is left. rects are grooves to the relief's depth; vees V grooves
+ * along x ("s") or y ("z"); wedges the steps of tiles, along x, from the face at y = at down to the depth at at + c.
+ */
+function grooves(M, room, {rects = [], vees = [], wedges = []}, dep, keep) {
+  if (room.isEmpty()) return null;
+  const {Manifold, CrossSection} = M, out = dep * 0.5, t = dep + out, {min, max} = room.bounds(), solids = [];
+  const rect = ([x0, y0, x1, y1]) => keep(CrossSection.square([x1 - x0, y1 - y0]).translate([x0, y0]));
+  if (rects.length) {
+    const g = keep(keep(CrossSection.union(rects.map(rect))).intersect(room));
+    if (!g.isEmpty()) solids.push(keep(g.extrude(t)));
+  }
+  // V grooves and wedges are longer than the room, so only the room ends them (two ends in one plane leave edges an STL can't close)
+  const x0 = min[0] - 1, x1 = max[0] + 1, y0 = min[1] - 1, y1 = max[1] + 1, inRoom = () => keep(room.extrude(t + 1).translate([0, 0, -0.5]));
+  if (vees.length) {
+    // its point at the relief's depth, as wide as w at the face (and wider past it)
+    const wide = w => w * t / dep / 2;
+    const list = vees.map(({along, at, w}) => keep(Manifold.hull(along === "s"
+      ? [x0, x1].flatMap(x => [[x, at, 0], [x, at - wide(w), t], [x, at + wide(w), t]])
+      : [y0, y1].flatMap(y => [[at, y, 0], [at - wide(w), y, t], [at + wide(w), y, t]]))));
+    solids.push(keep(keep(Manifold.union(list)).intersect(inRoom())));
+  }
+  if (wedges.length) {
+    // each reaches back over the step below it, in the air there, so that wedges overlap instead of touching
+    const top = dep + 2 * out, list = wedges.map(({at, c}) => {
+      const back = c / 4, pts = [[at - back, dep + back * dep / c], [at + c, 0], [at + c, top + dep], [at - back, top + dep]];
+      return keep(Manifold.hull([x0, x1].flatMap(x => pts.map(([y, z]) => [x, y, z]))));
+    });
+    solids.push(keep(keep(Manifold.union(list)).intersect(inRoom())));
+  }
+  const live = solids.filter(m => !m.isEmpty());
+  return live.length ? keep(Manifold.union(live)) : null;
+}
+
+/**
+ * The roof coverings' relief (roofing.mjs) as solids to cut from the roof slabs: {main, wings: [one per wing in
+ * v.wings]}, each null without relief. Each face's pattern is laid in its plane, kept off its edges (eaves, verges,
+ * ridge, hips), off where a wing's roof meets the house's, and off from under the chimney.
+ */
+function roofReliefs(M, p, scale, roof, wings, keep) {
+  const {Manifold, CrossSection} = M, dep = p.reliefDepth * scale / 1000, edge = roofEdge(p, scale), none = {main: null, wings: wings.map(() => null)};
+  const kinds = [roofingOf(p), ...wings.map(r => roofingOf(p, r.w))];
+  if (kinds.every(k => k === "plain")) return none;
+  // (either way round: a face's region and a wing's are clockwise in the plan as often as not)
+  const poly = pts => keep(new CrossSection([pts], "NonZero"));
+  // a face's relief: its plane z = a + tan(angle) x up the slope (x along -side in the plan), its region in the plan
+  const faceCut = (kind, face, a, region) => {
+    let [sx, sy] = face.side;
+    if (!sx && !sy) [sx, sy] = [0, -1];
+    const th = face.angle * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th);
+    // (to the face's coordinates: s along the eave, x up the slope; then back, with z out of the face)
+    const local = keep(keep(region.transform([-sy, -sx / c, 0, sx, -sy / c, 0, 0, 0, 1])).offset(-edge, "Miter"));
+    if (local.isEmpty()) return null;
+    const {min, max} = local.bounds(), g = grooves(M, local, roofPattern(kind, [min[0], min[1], max[0], max[1]], scale), dep, keep);
+    if (!g) return null;
+    const e2 = [-sx * c, -sy * c, sn], e3 = [sx * sn, sy * sn, c];
+    return keep(g.transform([-sy, sx, 0, 0, ...e2, 0, ...e3, 0, -e3[0] * dep, -e3[1] * dep, a - e3[2] * dep, 1]));
+  };
+  const planeAt = (face, [x, y], z) => {
+    let [sx, sy] = face.side;
+    if (!sx && !sy) [sx, sy] = [0, -1];
+    return z - Math.tan(face.angle * Math.PI / 180) * -(sx * x + sy * y);
+  };
+  const cuts = {main: null, wings: []};
+  // the house's roof: its outline, less where wings' valleys meet it and the chimney stands
+  if (kinds[0] !== "plain") {
+    const xs = roof.points.map(q => q[0]), ys = roof.points.map(q => q[1]);
+    let outline = poly([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)], [Math.min(...xs), Math.max(...ys)]]);
+    const off = [];
+    for (const {w, zTop} of wings) {
+      if (w.type !== "valley") continue;
+      // where its ridge goes under the house's roof
+      let lo = w.dStart, hi = p.overhang;
+      for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (zTop > roof.surface(...w.at(w.sc, mid))) hi = mid; else lo = mid; }
+      off.push(poly([w.at(w.s0 - p.overhang - edge, p.overhang + edge), w.at(w.s1 + p.overhang + edge, p.overhang + edge), w.at(w.sc, lo - edge)]));
+    }
+    const ch = chimneyPlace(p);
+    if (ch) { const h = ch.w + CAP_OUT + edge; off.push(poly([[ch.x - h, ch.y - h], [ch.x + h, ch.y - h], [ch.x + h, ch.y + h], [ch.x - h, ch.y + h]])); }
+    if (off.length) outline = keep(outline.subtract(keep(CrossSection.union(off))));
+    const list = [];
+    for (const face of roof.faces) {
+      const region = keep(outline.intersect(poly(face.poly)));
+      // (a point well inside the face, to place its plane)
+      const at = [face.side[0] * 0.45 * p.width, face.side[1] * 0.45 * p.depth];
+      const m = faceCut(kinds[0], face, planeAt(face, at, roof.surface(...at)), region);
+      if (m) list.push(m);
+    }
+    if (list.length) cuts.main = keep(Manifold.union(list));
+  }
+  // a wing's roof: out past the house's eaves
+  wings.forEach(({w, zTop, faces}, i) => {
+    cuts.wings.push(null);
+    if (kinds[i + 1] === "plain") return;
+    const o = p.overhang, region = poly([w.at(w.s0 - o, o), w.at(w.s1 + o, o), w.at(w.s1 + o, w.wd + o), w.at(w.s0 - o, w.wd + o)]), list = [];
+    for (const face of faces) {
+      // (its ridge is on its centre line, at its top; a flat one's top is level)
+      const f = w.type === "flat" ? {...face, side: [w.m.n[0], w.m.n[1]]} : face;
+      const m = faceCut(kinds[i + 1], f, planeAt(f, w.at(w.sc, w.wd), zTop), keep(region.intersect(poly(face.poly))));
+      if (m) list.push(m);
+    }
+    if (list.length) cuts.wings[i] = keep(Manifold.union(list));
+  });
+  return cuts;
 }
 
 /** Sizes of the window and door inserts at this scale (m), and the fit between an insert and its opening. */
@@ -380,12 +482,17 @@ const CAP_OUT = 0.06, CAP_H = 0.1;
  * The chimney, standing on the roof (its foot shaped to the roof's top), or null without one. On the ridge, chimneyPos
  * along it; on a flat roof along the front. `sink` lets it reach into the roof (the house in one piece).
  */
+/** Where the chimney stands in the plan: {x, y, w (half its width)}, or null without one. */
+function chimneyPlace(p) {
+  if (!p.chimney) return null;
+  const w = p.chimneyW / 2, alongX = p.roofType === "flat" ? true : p.roofType === "hip" ? p.width >= p.depth : p.ridge === "width";
+  const half = (alongX ? p.width : p.depth) / 2 - w - 0.3, at = Math.max(0, half) * p.chimneyPos;
+  return alongX ? {x: at, y: 0, w} : {x: 0, y: at, w};
+}
+
 function chimneySolid(M, p, roof, outer, sink, keep) {
   if (!p.chimney) return null;
-  const {Manifold} = M, w = p.chimneyW / 2;
-  const alongX = p.roofType === "flat" ? true : p.roofType === "hip" ? p.width >= p.depth : p.ridge === "width";
-  const half = (alongX ? p.width : p.depth) / 2 - w - 0.3, at = Math.max(0, half) * p.chimneyPos;
-  const [cx, cy] = alongX ? [at, 0] : [0, at];
+  const {Manifold} = M, {x: cx, y: cy, w} = chimneyPlace(p);
   const heights = [[0, 0], [-w, -w], [w, -w], [-w, w], [w, w]].map(([dx, dy]) => roof.surface(cx + dx, cy + dy));
   const foot = Math.min(...heights) - 0.1, top = Math.max(...heights) + p.chimneyH;
   const box = (h, z0, z1) => keep(Manifold.cube([2 * h, 2 * h, z1 - z0]).translate([cx - h, cy - h, z0]));
@@ -395,7 +502,7 @@ function chimneySolid(M, p, roof, outer, sink, keep) {
 
 /** What the house has to leave out or change at this scale, for the person to know before printing. */
 export function houseWarnings(settings, {scale = DEFAULT_SCALE} = {}) {
-  const p = sanitize(settings), {openings, warnings} = layoutOpenings(p), out = [...warnings, ...claddingWarnings(p, scale)];
+  const p = sanitize(settings), {openings, warnings} = layoutOpenings(p), out = [...warnings, ...claddingWarnings(p, scale), ...roofingWarnings(p, wingsOf(p).wings, scale)];
   if (BAR * 1000 / scale < MIN_RELIEF_MM && openings.some(q => q.type === "window" && q.style !== "single"))
     out.push(`Glazing bars are left out at 1:${scale}: they would be thinner than ${MIN_RELIEF_MM} mm.`);
   return out;
