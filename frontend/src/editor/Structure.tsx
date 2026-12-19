@@ -6,12 +6,28 @@ import { WING_DEFAULT } from "@/core/wings.mjs";
 import { OPENING_RANGES, STYLES } from "@/core/openings.mjs";
 import { buildingTree, addOpening, duplicateOpening, removeOpening, changeOpening, addWing, duplicateWing, removeWing, wallChoices, floorChoices, wallName } from "@/core/tree.mjs";
 import { wallFrames } from "@/core/openings.mjs";
+import { claddingOf } from "@/core/cladding.mjs";
+import { CLADDING_OPTIONS } from "@/editor/fields";
 
 type Settings = Record<string, unknown>;
 type Opening = { id: number; type: "window" | "door"; wall: string; floor: number; pos: number; w: number; h: number; sill: number; style: string };
 type Wing = typeof WING_DEFAULT & { id: number };
 type Node = { key: string; type: string; label: string; id?: number; wall?: string; floor?: number; hint?: string; warn?: string; off?: boolean; children?: Node[] };
 type Result = { error?: string; id?: number; windows?: Opening[]; wings?: Wing[] };
+type WallStyles = Record<string, { wallCladding?: string; lowerCladding?: string }>;
+type Patch = { windows?: Opening[]; wings?: Wing[]; wallStyles?: WallStyles };
+
+/** A choice of cladding where "" is to take it from the house (or the extension). */
+function CladdingSelect({ label, value, inherit, set }: { label: string; value: string; inherit: string; set: (v: string) => void }) {
+  return (
+    <label className="field"><span>{label}</span>
+      <select value={value} onChange={e => set(e.target.value)}>
+        <option value="">{inherit}</option>
+        {CLADDING_OPTIONS.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+      </select>
+    </label>
+  );
+}
 
 const SIDES: [string, string][] = [["front", "Front"], ["back", "Back"], ["left", "Left"], ["right", "Right"]];
 const STYLE_NAMES: Record<string, string> = { single: "One", two: "Two", six: "Six" };
@@ -56,7 +72,7 @@ function find(n: Node, key: string): Node | null {
  * The tree and, under it, what the chosen row lets you do. `patch` changes the house's windows and wings; `chosen` is
  * the key of the chosen row (the page's, as it can be chosen in the preview too).
  */
-export function Structure({ p, patch, chosen, setChosen }: { p: Settings; patch: (c: { windows?: Opening[]; wings?: Wing[] }) => void; chosen: string; setChosen: (k: string) => void }) {
+export function Structure({ p, patch, chosen, setChosen }: { p: Settings; patch: (c: Patch) => void; chosen: string; setChosen: (k: string) => void }) {
   const tree = useMemo(() => buildingTree(p) as Node & { lost: Node[] }, [p]);
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
@@ -134,6 +150,14 @@ export function Structure({ p, patch, chosen, setChosen }: { p: Settings; patch:
         <Range label="Depth (out from the wall)" value={w.depth} min={2} max={20} step={0.1} unit=" m" set={v => change("depth", v)} />
         <Range label="Floors" value={w.floors} min={0} max={3} step={1} unit="" zero="as the house" set={v => change("floors", v)} />
         <Range label="Roof pitch" value={w.pitch} min={0} max={60} step={1} unit="°" zero="as the house" set={v => change("pitch", v === 0 || v >= 5 ? v : 5)} />
+        <CladdingSelect label="Cladding (the upper part when split)" value={w.wallCladding} inherit="As the house" set={v => change("wallCladding", v)} />
+        <label className="field"><span>Two claddings</span>
+          <select value={w.wallSplit} onChange={e => change("wallSplit", e.target.value)}>
+            <option value="">As the house</option><option value="one">No, one</option><option value="floor">Yes, split at the top of the ground floor</option><option value="height">Yes, split at a height</option>
+          </select>
+        </label>
+        {(w.wallSplit || p.wallSplit) === "height" && <Range label="Split height above the ground" value={w.splitHeight} min={0} max={10} step={0.05} unit=" m" zero="as the house" set={v => change("splitHeight", v === 0 || v >= 0.5 ? v : 0.5)} />}
+        {(w.wallSplit || p.wallSplit) !== "one" && <CladdingSelect label="Lower part's cladding" value={w.lowerCladding} inherit="As the house" set={v => change("lowerCladding", v)} />}
         <div className="tactions">
           <button type="button" onClick={() => apply(duplicateWing(p, w.id) as Result, wing)}>Duplicate</button>
           <button type="button" className="danger" onClick={() => { apply(removeWing(p, w.id) as Result); setChosen("house"); }}>Remove</button>
@@ -141,9 +165,18 @@ export function Structure({ p, patch, chosen, setChosen }: { p: Settings; patch:
       </div>
     );
   } else if (node && node.type === "wall") {
-    const wall = node.wall!, floor = node.floor!, own = !/^w\d/.test(wall);
+    const wall = node.wall!, floor = node.floor!, own = !/^w\d/.test(wall), styles = (p.wallStyles ?? {}) as WallStyles, mine = styles[wall] ?? {};
+    const inherit = own ? "As the house" : "As the extension", c = claddingOf(p, wall) as { split: string };
+    const style = (k: "wallCladding" | "lowerCladding", v: string) => {
+      const next = { ...mine, [k]: v || undefined }, rest = { ...styles };
+      if (next.wallCladding || next.lowerCladding) rest[wall] = next; else delete rest[wall];
+      patch({ wallStyles: rest });
+    };
     detail = (
       <div className="tdetail">
+        <p className="hint">The cladding is the whole wall&rsquo;s, on every floor.</p>
+        <CladdingSelect label="This wall's cladding (the upper part when split)" value={mine.wallCladding ?? ""} inherit={inherit} set={v => style("wallCladding", v)} />
+        {c.split !== "one" && <CladdingSelect label="This wall's lower part" value={mine.lowerCladding ?? ""} inherit={inherit} set={v => style("lowerCladding", v)} />}
         <div className="tactions">
           <button type="button" onClick={() => apply(addOpening(p, wall, floor, "window") as Result, opening)}>Add a window</button>
           {floor === 0 && <button type="button" onClick={() => apply(addOpening(p, wall, floor, "door") as Result, opening)}>Add a door</button>}

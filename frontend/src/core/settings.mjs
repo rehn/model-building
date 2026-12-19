@@ -5,6 +5,10 @@ import { fromRecipe } from "./recipe.mjs";
 // The house's settings. Names, defaults and ranges follow building-creator-fs25 (model.mjs DEFAULTS and SCHEMA),
 // so its presets and saves can be copied over.
 
+/** The facade's claddings and how its walls are split (cladding.mjs makes them; here, as every module needs them). */
+export const CLADDINGS = ["plaster", "lockpanel", "horizontal", "vertical", "log", "brick", "corrugated"];
+export const SPLITS = ["one", "floor", "height"];
+
 export const DEFAULTS = {
   width: 10, depth: 7, floors: 2, floorHeight: 2.7, floor2Height: 0, floor3Height: 0,
   halfStorey: false, kneeWall: 0.9, foundation: 0.4,
@@ -15,6 +19,11 @@ export const DEFAULTS = {
   chimney: true, chimneyPos: 0.44, chimneyW: 0.6, chimneyH: 0.8,
   // solid (an ornament: windows are recesses) or hollow (to light: a shell, windows are holes); shell in print mm
   body: "solid", shell: 2.0,
+  // the facade: its cladding as relief, the lower part's when split at the top of the ground floor or at a height
+  // above the ground; board width and batten width as building-creator-fs25; relief depth in print mm (cladding.mjs)
+  wallCladding: "plaster", wallSplit: "one", splitHeight: 2.7, lowerCladding: "plaster", panelSpacing: 0.2, battenWidth: 0.06, reliefDepth: 0.4,
+  // a wall's own cladding: {wall: {wallCladding, lowerCladding}}
+  wallStyles: {},
   // extensions on the walls (wings.mjs cleans them)
   wings: [],
   // (the windows and doors, each an object, are not here: a house without them gets those of building-creator-fs25's
@@ -43,6 +52,13 @@ export const FIELDS = {
   chimneyH: {min: 0.3, max: 2},
   ridge: {options: ["width", "depth"]},
   body: {options: ["solid", "hollow"]},
+  wallCladding: {options: CLADDINGS},
+  wallSplit: {options: SPLITS},
+  splitHeight: {min: 0.5, max: 10},
+  lowerCladding: {options: CLADDINGS},
+  panelSpacing: {min: 0.12, max: 0.4},
+  battenWidth: {min: 0.03, max: 0.1},
+  reliefDepth: {min: 0.2, max: 1},
   shell: {min: 1.2, max: 5},
 };
 
@@ -53,8 +69,22 @@ export const FIELDS = {
 export function sanitize(obj) {
   const p = sanitizeFields(obj);
   p.wings = cleanWings(obj && obj.wings);
+  p.wallStyles = cleanWallStyles(obj && obj.wallStyles, p.wings);
   p.windows = Array.isArray(obj && obj.windows) ? cleanOpenings(obj.windows, p.wings) : cleanOpenings(fromRecipe(p, obj), p.wings);
   return p;
+}
+
+/** The walls' own claddings, for the house's walls and its extensions' that are there. */
+function cleanWallStyles(z, wings) {
+  const out = {}, ids = new Set(wings.map(w => w.id));
+  if (z && typeof z === "object") for (const [wall, v] of Object.entries(z)) {
+    const m = /^w(\d+)(End|Left|Right)$/.exec(wall);
+    if (!(["front", "back", "left", "right"].includes(wall) || m && ids.has(+m[1])) || !v || typeof v !== "object") continue;
+    const keep = {};
+    for (const k of ["wallCladding", "lowerCladding"]) if (CLADDINGS.includes(v[k])) keep[k] = v[k];
+    if (Object.keys(keep).length) out[wall] = keep;
+  }
+  return out;
 }
 
 function sanitizeFields(obj) {

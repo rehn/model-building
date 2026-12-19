@@ -1,10 +1,11 @@
 // Extensions (wings) on the house's walls: L, T, U and Z shaped houses. Settings and rules from building-creator-fs25's
 // layout.mjs wingsOf: a wing on an eave wall meets the roof in a valley (or, lower, runs up under the eaves), one on a
 // gable wall is an annex under the gable, and under a flat roof it has a flat roof. Wings stand on the house only.
-import { floorsOf, wallTop } from "./settings.mjs";
+import { floorsOf, wallTop, CLADDINGS, SPLITS } from "./settings.mjs";
 
 export const MAX_WINGS = 4;
-export const WING_DEFAULT = {wall: "back", pos: 0.5, width: 5, depth: 4, floors: 0, pitch: 0};
+// (its cladding "" and its split height 0: the house's)
+export const WING_DEFAULT = {wall: "back", pos: 0.5, width: 5, depth: 4, floors: 0, pitch: 0, wallCladding: "", lowerCladding: "", wallSplit: "", splitHeight: 0};
 const WALLS = ["front", "back", "left", "right"];
 /** Thickness of the roof as roofShape has it for a pitched roof (m); a wing under the eaves stays this far under them. */
 const ROOF_T = 0.25;
@@ -31,6 +32,10 @@ export function cleanWings(arr) {
     // 0: as many floors as the house; the pitch 0: the house's
     floors: Math.round(clampN(w.floors, 0, 3, 0)),
     pitch: +w.pitch > 0 ? clampN(w.pitch, 5, 60, 0) : 0,
+    wallCladding: CLADDINGS.includes(w.wallCladding) ? w.wallCladding : "",
+    lowerCladding: CLADDINGS.includes(w.lowerCladding) ? w.lowerCladding : "",
+    wallSplit: SPLITS.includes(w.wallSplit) ? w.wallSplit : "",
+    splitHeight: +w.splitHeight > 0 ? clampN(w.splitHeight, 0.5, 10, 0) : 0,
   }));
 }
 

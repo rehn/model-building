@@ -80,7 +80,7 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F11 | Export binary STL in mm at 1:87 (H0) by default, or a custom scale | MVP |
 | F12 | Invite-only accounts as in building-creator-fs25; houses saved per account as one JSON document each, autosaved about a second after each change; JSON file import and export | MVP |
 | F13 | Dormers (frontespis, gable, shed) and porches or canopies with posts | Later |
-| F14 | Surface textures in relief on facades and roof (see Surface textures below) | Later |
+| F14 | Surface textures in relief on facades and roof (see Surface textures below): the facades in M5's first step, the roofs in its second | MVP |
 | F15 | Export in parts that print without support: the body (walls, plinth, attic) standing, and one slab per roof face (2 for gable, 4 for hip) lying on its underside, outside up; the whole house in one piece as an option | MVP |
 | F19 | Build plate size (x × y mm) chosen in the settings, default 220 × 220; a part larger than the plate is warned about | MVP |
 | F21 | Breakaway supports in the window and door holes of a hollow body: thin ribs (0.8 mm, about 4 mm apart) standing on each hole's foot and stopping one layer (0.2 mm) under its top; on by default, a printer setting | MVP |
@@ -106,10 +106,11 @@ Facades and roof get a texture built as relief in the solid, so it shows on the 
 | Roof | Swedish sheet metal (falsad plåt) | Seams every 0.6 m, cross joints | 6.9 mm | Yes |
 | Roof | Plain | — | — | Smooth |
 
-- A texture is set for the whole facade, split into a lower and an upper part if wanted (as `wallSplit` in building-creator-fs25), and can be overridden per wall and per extension.
+- A texture is set for the whole facade, split into a lower and an upper part if wanted (as `wallSplit` in building-creator-fs25, at the top of the ground floor or at a height, with a smooth drip board between), and can be overridden per wall and per extension. Settings as building-creator-fs25's (`wallCladding`, `wallSplit`, `splitHeight`, `lowerCladding`, `panelSpacing`, `battenWidth`, `wallStyles`, and the same on an extension), plus brick and the relief depth. A house without a cladding is plastered (smooth).
+- The relief is cut into the wall: the wall's face is the top of the relief, and a hollow wall is thicker by the relief's depth, so it is still the shell's thickness in the grooves.
 - Texture size is adjustable (board width, batten width, tile course), with the ranges from building-creator-fs25 (`panelSpacing`, `battenWidth`).
 - Relief depth 0.2 to 1.0 mm in print, default 0.4 mm. Grooves and ridges narrower than 0.4 mm are widened or left out, with a warning that names the texture.
-- Window and door openings cut through the relief; the inserts' frames sit on top of it. Corners get a smooth corner board, so relief from two walls never meets.
+- Window and door openings cut through the relief; the inserts' frames sit on top of it, and the relief stops under their flanges. Corners get a smooth corner board (at least 0.1 m, and the relief's depth and 0.8 mm in print), so relief from two walls never meets. The relief also stops a little over the plinth, a little under the roof's underside, and where an extension stands against a wall (with its roof's overhang).
 - Roof relief is on the upper side only; courses and seams run square to the eave, and the eave and gable edges stay smooth.
 - The preview shows the same relief geometry as the export.
 
@@ -123,7 +124,7 @@ The export must be a valid solid every time; a nice preview with a broken STL is
 - **No supports.** Every part stands or lies on z = 0 on a whole flat face, with no overhang that needs support: the body stands on its footprint, roof faces lie on their undersides; window and door inserts lie on their front or back.
 - **Units.** STL in millimetres, z up, origin at the footprint's centre.
 - **Size.** Under 20 MB for the largest house at 1:87; under 2 s to regenerate the solid after a change on a mid-range laptop (5 s with relief textures).
-- **Client-side.** The editor and the export run in the browser; the Go API stores accounts and houses, so editing and exporting need no round trip.
+- **Client-side.** The editor and the export run in the browser, the building of the solid in a Web Worker so the editor stays responsive while a large house is built; the Go API stores accounts and houses, so editing and exporting need no round trip.
 - **Deterministic.** The same JSON always gives the same STL, byte for byte, so tests can compare against golden files.
 
 ## Architecture

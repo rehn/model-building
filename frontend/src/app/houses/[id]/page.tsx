@@ -10,7 +10,7 @@ import { Preview, type PreviewHandle, type PreviewMesh } from "@/editor/Preview"
 import { Structure } from "@/editor/Structure";
 import { sanitize } from "@/core/settings.mjs";
 import { fitsBed, houseWarnings } from "@/core/house.mjs";
-import { previewMeshes, exportParts, exportStl } from "@/core/index.mjs";
+import { buildPreview, buildParts, buildStl } from "@/editor/builder";
 import { wingBoxes } from "@/core/tree.mjs";
 
 type Settings = Record<string, unknown>;
@@ -43,6 +43,15 @@ function Field({ c, p, set }: { c: Control; p: Settings; set: (k: string, v: unk
       </div>
     );
   }
+  if (c.kind === "select") {
+    return (
+      <label className="field"><span>{c.label}</span>
+        <select value={String(p[c.k])} onChange={e => set(c.k, e.target.value)}>
+          {c.options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+        </select>
+      </label>
+    );
+  }
   const [min, max] = rangeOf(c.k), v = Number(p[c.k]);
   return (
     <label className="field"><span>{c.label}</span>
@@ -65,6 +74,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   const [status, setStatus] = useState("");
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState("");
+  const [building, setBuilding] = useState(false);
   // the row chosen in the structure tree, or clicked in the preview
   const [chosen, setChosen] = useState("house");
   const preview = useRef<PreviewHandle>(null);
@@ -79,17 +89,20 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   const p = useMemo(() => (data ? sanitize(data) as Settings : null), [data]);
   const boxes = useMemo(() => (p && view === "house" ? wingBoxes(p, printer.scale) : []), [p, view, printer.scale]);
 
-  // Rebuild the solid for the preview after each change; an older build that finishes late is dropped.
+  // Rebuild the solid for the preview after each change, off the page's thread; an older build that finishes late, or is
+  // passed over for a newer one (null), is dropped.
   const build = useRef(0);
   useEffect(() => {
     if (!p) return;
     const n = ++build.current;
-    previewMeshes(p, { scale: printer.scale, view, fit: printer.fit, supports: printer.supports }).then(list => {
-      if (n !== build.current) return;
+    setBuilding(true);
+    buildPreview<(PreviewMesh & { size: number[] })[]>(p, { scale: printer.scale, view, fit: printer.fit, supports: printer.supports }).then(list => {
+      if (!list || n !== build.current) return;
+      setBuilding(false);
       setMeshes(list);
       // (the house view lists the house's size; the parts view each part, the inserts with how many to print)
       setSizes(list.filter(m => view === "parts" || m.name === "house").map(({ name, size }) => ({ name, size })));
-    }).catch(e => { setStatus(`The model could not be built: ${e.message}`); setBad(true); });
+    }).catch(e => { if (n === build.current) setBuilding(false); setStatus(`The model could not be built: ${e.message}`); setBad(true); });
   }, [p, printer.scale, printer.fit, printer.supports, view]);
 
   const save = useCallback(async () => {
@@ -137,10 +150,11 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
     setBusy(whole ? "whole" : "parts");
     try {
       const base = slug(name), zip = new JSZip(), opts = { scale: printer.scale, bed: printer.bed, fit: printer.fit, supports: printer.supports };
-      const { parts, warnings } = await exportParts(p, opts), said = [...warnings];
+      type Part = { name: string; stl: Uint8Array };
+      const { parts, warnings } = await buildParts<{ parts: Part[]; warnings: string[] }>(p, opts), said = [...warnings];
       if (whole) {
         // the house in one piece, and its window and door inserts, which are always printed apart
-        const one = await exportStl(p, opts);
+        const one = await buildStl<{ stl: Uint8Array; warnings: string[] }>(p, opts);
         zip.file(`${base}.stl`, one.stl);
         said.push(...one.warnings);
         for (const part of parts.filter(x => /^(window|door)-/.test(x.name))) zip.file(`${base}-${part.name}.stl`, part.stl);
@@ -203,6 +217,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
               </div>
             </div>
             <div className="ed-size" data-testid="sizes">
+              {building && <div className="building" role="status">Building…</div>}
               {sizes.map(s => <div key={s.name}>{s.name}: {s.size.map(x => x.toFixed(1)).join(" × ")} mm</div>)}
               {tooBig.map(s => <div key={s.name} className="warn">{s.name} is larger than the build plate</div>)}
               {warnings.map(w => <div key={w} className="warn">{w}</div>)}
