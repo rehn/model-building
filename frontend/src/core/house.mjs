@@ -310,7 +310,7 @@ function houseInserts(M, p, scale, fit, keep) {
   layoutOpenings(p).openings.forEach((q, i) => {
     const cm = x => Math.round(x * 100), key = `${q.type}-${q.style}-${cm(q.s1 - q.s0)}x${cm(q.z1 - q.z0)}`;
     if (!kinds.has(key)) kinds.set(key, {q, type: q.type, size: `${cm(q.s1 - q.s0)}x${cm(q.z1 - q.z0)}`, places: []});
-    kinds.get(key).places.push({i, at: insertPlacement(p, q, z)});
+    kinds.get(key).places.push({i, id: q.id, at: insertPlacement(p, q, z)});
   });
   return [...kinds.values()].map(k => ({name: `${k.type}-${k.size}-x${k.places.length}`, type: k.type, count: k.places.length, solid: insertSolid(M, k.q, z, keep), places: k.places}));
 }
@@ -391,11 +391,11 @@ export function placedChimney(M, settings, {scale = DEFAULT_SCALE} = {}) {
 
 /**
  * The window and door inserts placed in their openings, in print mm, as the house looks put together:
- * [{type, solid}], one per opening, in the order of layoutOpenings.
+ * [{type, id (the opening's), solid}], one per opening, in the order of layoutOpenings.
  */
 export function placedInserts(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FIT} = {}) {
   const p = sanitize(settings), tmp = [], keep = m => (tmp.push(m), m), out = [];
-  for (const k of houseInserts(M, p, scale, fit, keep)) for (const {i, at} of k.places) out[i] = {type: k.type, solid: keep(k.solid.transform(at)).scale(1000 / scale)};
+  for (const k of houseInserts(M, p, scale, fit, keep)) for (const {i, id, at} of k.places) out[i] = {type: k.type, id, solid: keep(k.solid.transform(at)).scale(1000 / scale)};
   deleteAll(tmp);
   return out;
 }

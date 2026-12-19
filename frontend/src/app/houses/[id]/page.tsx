@@ -11,6 +11,7 @@ import { Structure } from "@/editor/Structure";
 import { sanitize } from "@/core/settings.mjs";
 import { fitsBed, houseWarnings } from "@/core/house.mjs";
 import { previewMeshes, exportParts, exportStl } from "@/core/index.mjs";
+import { wingBoxes } from "@/core/tree.mjs";
 
 type Settings = Record<string, unknown>;
 type View = "house" | "parts";
@@ -64,6 +65,8 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   const [status, setStatus] = useState("");
   const [bad, setBad] = useState(false);
   const [busy, setBusy] = useState("");
+  // the row chosen in the structure tree, or clicked in the preview
+  const [chosen, setChosen] = useState("house");
   const preview = useRef<PreviewHandle>(null);
   const thumbDone = useRef(false), version = useRef(0), pending = useRef<{ name?: string; data?: Settings } | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -74,6 +77,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
   }, [user, id]);
 
   const p = useMemo(() => (data ? sanitize(data) as Settings : null), [data]);
+  const boxes = useMemo(() => (p && view === "house" ? wingBoxes(p, printer.scale) : []), [p, view, printer.scale]);
 
   // Rebuild the solid for the preview after each change; an older build that finishes late is dropped.
   const build = useRef(0);
@@ -173,7 +177,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
       {!house || !p ? <p className="loading">{bad ? status : "Loading…"}</p> : (
         <div className="ed">
           <aside className="ed-panel">
-            <Structure p={p} patch={patch} />
+            <Structure p={p} patch={patch} chosen={chosen} setChosen={setChosen} />
             {SECTIONS.map(s => (
               <section key={s.title}>
                 <h3>{s.title}</h3>
@@ -191,7 +195,7 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
             </section>
           </aside>
           <div className="ed-stage">
-            <Preview ref={preview} meshes={meshes} />
+            <Preview ref={preview} meshes={meshes} boxes={boxes} chosen={chosen} onPick={view === "house" ? setChosen : undefined} />
             <div className="ed-overlay">
               <div className="seg" role="group" aria-label="View">
                 <button type="button" aria-pressed={view === "house"} onClick={() => setView("house")}>House</button>

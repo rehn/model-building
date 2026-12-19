@@ -104,3 +104,15 @@ test("duplicate an extension: a copy with its windows on its own walls, and the 
   assert.deepEqual(left.wings.map(w => w.id), [r.id]);
   assert.ok(left.windows.some(w => w.wall === `w${r.id}End`));
 });
+
+test("the preview knows which insert is which window, and where each extension is", async () => {
+  const { loadManifold, placedInserts } = await import("../src/core/index.mjs");
+  const { wingBoxes } = await import("../src/core/tree.mjs");
+  const M = await loadManifold(), p = house(), inserts = placedInserts(M, p);
+  assert.deepEqual(inserts.map(q => q.id).sort(), layoutOpenings(p).openings.map(q => q.id).sort());
+  for (const q of inserts) q.solid.delete();
+  const [b] = wingBoxes(p, 87), k = 1000 / 87;
+  assert.equal(b.key, "wing:1");
+  assert.ok(b.min[1] >= 4 * k - 1e-9 && b.max[1] <= (4 + 3) * k + 1e-9, "behind the back wall, as deep as the extension");
+  assert.ok(b.max[2] > 0);
+});

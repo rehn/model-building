@@ -1,7 +1,7 @@
 "use client";
 // The house as a tree in the left panel, as building-creator-fs25's: choose a window, door or extension to change it
 // below the tree, or a wall to add one. The core builds the tree and does the adding (src/core/tree.mjs).
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { WING_DEFAULT } from "@/core/wings.mjs";
 import { OPENING_RANGES, STYLES } from "@/core/openings.mjs";
 import { buildingTree, addOpening, duplicateOpening, removeOpening, changeOpening, addWing, duplicateWing, removeWing, wallChoices, floorChoices, wallName } from "@/core/tree.mjs";
@@ -39,20 +39,37 @@ function Row({ n, depth, chosen, choose, folded, fold }: { n: Node; depth: numbe
   );
 }
 
+/** The keys of the rows above the one with `key`, or null when it isn't in the tree. */
+function pathTo(n: Node, key: string): string[] | null {
+  if (n.key === key) return [];
+  for (const c of n.children ?? []) { const r = pathTo(c, key); if (r) return [n.key, ...r]; }
+  return null;
+}
+
 function find(n: Node, key: string): Node | null {
   if (n.key === key) return n;
   for (const c of n.children ?? []) { const r = find(c, key); if (r) return r; }
   return null;
 }
 
-/** The tree and, under it, what the chosen row lets you do. `patch` changes the house's windows and wings. */
-export function Structure({ p, patch }: { p: Settings; patch: (c: { windows?: Opening[]; wings?: Wing[] }) => void }) {
+/**
+ * The tree and, under it, what the chosen row lets you do. `patch` changes the house's windows and wings; `chosen` is
+ * the key of the chosen row (the page's, as it can be chosen in the preview too).
+ */
+export function Structure({ p, patch, chosen, setChosen }: { p: Settings; patch: (c: { windows?: Opening[]; wings?: Wing[] }) => void; chosen: string; setChosen: (k: string) => void }) {
   const tree = useMemo(() => buildingTree(p) as Node & { lost: Node[] }, [p]);
-  const [chosen, setChosen] = useState("house");
   const [folded, setFolded] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
+  const list = useRef<HTMLUListElement>(null);
+  // the chosen row in sight: the rows above it unfolded, scrolled to (when it was clicked in the preview)
+  useEffect(() => {
+    const up = pathTo(tree, chosen) ?? [];
+    setFolded(s => (up.some(k => s.has(k)) ? new Set([...s].filter(k => !up.includes(k))) : s));
+    setError("");
+  }, [chosen, tree]);
+  useEffect(() => { list.current?.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest" }); }, [chosen, folded]);
   const fold = (k: string) => setFolded(s => { const t = new Set(s); if (t.has(k)) t.delete(k); else t.add(k); return t; });
-  const choose = (k: string) => { setChosen(k); setError(""); };
+  const choose = (k: string) => setChosen(k);
   const node = find(tree, chosen) ?? tree.lost.find(n => n.key === chosen) ?? null;
   const windows = p.windows as Opening[], wings = p.wings as Wing[];
 
@@ -141,7 +158,7 @@ export function Structure({ p, patch }: { p: Settings; patch: (c: { windows?: Op
   return (
     <section>
       <h3>Structure</h3>
-      <ul className="tree" aria-label="The house">
+      <ul className="tree" aria-label="The house" ref={list}>
         <Row n={tree} depth={0} chosen={chosen} choose={choose} folded={folded} fold={fold} />
         {tree.lost.length > 0 && <>
           <li className="tnode t-lost" style={{ ["--d" as string]: 0 }}><span className="caret" aria-hidden="true" /><span className="tlabel">Not on the house</span></li>

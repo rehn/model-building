@@ -75,7 +75,7 @@ export async function previewMeshes(settings, {scale = DEFAULT_SCALE, view = "ho
     try {
       return [{name: "house", positions: soup(m), size: size(m)},
         ...(chimney ? [{name: "chimney", positions: soup(chimney), size: size(chimney)}] : []),
-        ...inserts.map(({type, solid}) => ({name: type, positions: soup(solid), size: size(solid)}))];
+        ...inserts.map(({type, id, solid}) => ({name: type, key: `opening:${id}`, positions: soup(solid), size: size(solid)}))];
     } finally { m.delete(); chimney?.delete(); for (const {solid} of inserts) solid.delete(); }
   }
   const parts = printParts(M, settings, {scale, fit, supports}), out = [];

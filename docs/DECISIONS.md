@@ -4,6 +4,7 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-19 | The chosen window or door is drawn in the accent colour in the 3D view and an extension outlined; a click (not a drag) in the house view chooses what is under it in the tree. Its own pull request before M5 | Asked for with M5; small and apart from the textures |
 | 2026-12-13 | Windows, doors and extensions are objects of their own, edited in a structure tree as in building-creator-fs25 (choose to change, add on a wall, duplicate, remove; moving by changing a wall or place in the fields); dragging in the tree later (F23). Moves F20 from Later to MVP | Lets each window be placed and sized, more doors, and the house seen as it is built |
 | 2026-12-13 | Window counts per wall go; a house without a `windows` list gets its windows from the recipe fields once, where they used to be spread, and keeps them as objects from its first change. Presets stay recipes | Old houses open unchanged, and presets and tests stay short |
 | 2026-12-13 | An extension keeps its id when another is removed; the windows on its walls go with it | A window is on an extension's wall by that id (w2End) |
