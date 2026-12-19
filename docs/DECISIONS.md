@@ -4,6 +4,10 @@ Every product and technical decision, newest first. A decision that changes a re
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-13 | Windows, doors and extensions are objects of their own, edited in a structure tree as in building-creator-fs25 (choose to change, add on a wall, duplicate, remove; moving by changing a wall or place in the fields); dragging in the tree later (F23). Moves F20 from Later to MVP | Lets each window be placed and sized, more doors, and the house seen as it is built |
+| 2026-12-13 | Window counts per wall go; a house without a `windows` list gets its windows from the recipe fields once, where they used to be spread, and keeps them as objects from its first change. Presets stay recipes | Old houses open unchanged, and presets and tests stay short |
+| 2026-12-13 | An extension keeps its id when another is removed; the windows on its walls go with it | A window is on an extension's wall by that id (w2End) |
+| 2026-12-13 | A window or door that doesn't fit is left out with a warning sign in the tree, not moved; adding or duplicating one puts it where it fits without pushing another off, or says there is no room | The person decides where things go; nothing moves by itself |
 | 2026-12-12 | Wings stand on the house only (not on other wings), without a half storey and with the house's floor heights; windows on a wing's end and sides by count per floor. The rest of building-creator-fs25's wing settings later (F22) | Covers L, T, U and Z houses now; nesting and sections add much for little |
 | 2026-12-12 | A valley wing's roof reaches to the house's ridge inside the house's walls and is clipped there; the roofs are joined by CSG and each face cut out as a flat part | The valleys come out of the union exactly, and every part still lies flat |
 | 2026-12-12 | A wing's walls, plinth and roof sit 5 mm (0.06 mm at 1:87) lower than the house's at the same height | Two faces in one plane can leave flat triangles or edges an STL can't close |

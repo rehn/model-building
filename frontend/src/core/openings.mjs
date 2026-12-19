@@ -1,5 +1,5 @@
-// Where the windows and doors go: the recipe settings (window counts per wall, size, door) laid out on the walls,
-// as building-creator-fs25's genRow does it. Pure, no geometry library.
+// The windows and doors, each an object of its own (the `windows` list, as building-creator-fs25 has it): cleaning
+// them, and where they go on the walls. Pure, no geometry library.
 import { floorsOf, wallTop } from "./settings.mjs";
 import { mainFrames, wingsOf } from "./wings.mjs";
 
@@ -7,7 +7,20 @@ export const WALLS = ["front", "back", "left", "right"];
 /** Nearest an opening comes to a corner (m). */
 export const EDGE = 0.3;
 /** Room kept above an opening for its frame and the lintel (m). */
-const ABOVE = 0.2;
+export const ABOVE = 0.2;
+/** Least space between two openings on a wall, so their frames don't meet (m). */
+export const CLEAR = 0.2;
+/** At most this many windows and doors. */
+export const MAX_OPENINGS = 200;
+
+export const WINDOW_DEFAULT = {w: 1.0, h: 1.25, sill: 0.85, style: "two"};
+export const DOOR_DEFAULT = {w: 1.0, h: 2.1};
+/** [min, max] of a window's and a door's sizes (m). */
+export const OPENING_RANGES = {
+  window: {w: [0.4, 2.5], h: [0.4, 2.4], sill: [0.2, 2]},
+  door: {w: [0.7, 6], h: [1.8, 5]},
+};
+export const STYLES = ["single", "two", "six"];
 
 /**
  * Each wall seen from outside, the house's and its wings' (w1End, w1Left, w1Right ...): o = its left end at the ground
@@ -19,104 +32,103 @@ export function wallFrames(p) {
   return out;
 }
 
-/** Least space between two windows (m). */
-const GAP = 0.3;
+const WING_WALL = /^w(\d+)(End|Left|Right)$/;
+/** The id of the wing a wall belongs to (w2Left: 2), or 0 for the house's own walls. */
+export const wingOfWall = wall => { const m = WING_WALL.exec(wall); return m ? +m[1] : 0; };
 
-/**
- * Centres of up to n windows of width w on a wall of length L, kept clear of the blocked spans [a, b] (doors), of
- * the corners and of each other; `dropped` is how many did not fit.
- */
-export function spread(n, w, L, blocked) {
-  if (n <= 0) return {at: [], dropped: 0};
-  const lo = w / 2 + EDGE, hi = L - w / 2 - EDGE, half = w / 2 + 0.25;
-  const clear = s => blocked.every(([a, b]) => s + half <= a || s - half >= b);
-  // Evenly spaced, one slot more per door and the slot nearest each door left out (a door in the middle gets a window either side) ...
-  const slots = Array.from({length: n + blocked.length}, (_, i) => (i + 0.5) / (n + blocked.length) * L);
-  for (const [a, b] of blocked) {
-    const c = (a + b) / 2;
-    let bi = 0;
-    slots.forEach((s, i) => { if (Math.abs(s - c) < Math.abs(slots[bi] - c)) bi = i; });
-    slots.splice(bi, 1);
-  }
-  const apart = slots.every((s, i) => i === 0 || s - slots[i - 1] >= w + GAP - 1e-9);
-  if (apart && slots.every(s => s >= lo - 1e-9 && s <= hi + 1e-9 && clear(s))) return {at: slots, dropped: 0};
-  // ... else spread them over the stretches between the doors, as many as each has room for.
-  const free = [];
-  let at = lo;
-  for (const [a, b] of [...blocked].sort((x, y) => x[0] - y[0])) { if (a - half >= at) free.push([at, a - half]); at = Math.max(at, b + half); }
-  if (hi >= at) free.push([at, hi]);
-  const cap = free.map(([a, b]) => Math.floor((b - a) / (w + GAP) + 1e-9) + 1);
-  const m = Math.min(n, cap.reduce((x, y) => x + y, 0));
-  // windows per stretch by its room (its length plus one window), largest remainders first, never more than it holds
-  const room = free.map(([a, b]) => b - a + 2 * half), total = room.reduce((x, y) => x + y, 0) || 1;
-  const k = room.map((r, i) => Math.min(cap[i], Math.floor(m * r / total)));
-  for (let left = m - k.reduce((x, y) => x + y, 0); left > 0; left--) {
-    let best = -1;
-    room.forEach((r, i) => { if (k[i] < cap[i] && (best < 0 || m * r / total - k[i] > m * room[best] / total - k[best])) best = i; });
-    k[best]++;
-  }
-  const out = [];
-  free.forEach(([a, b], i) => { for (let j = 0; j < k[i]; j++) out.push(k[i] === 1 ? (a + b) / 2 : a + (b - a) * j / (k[i] - 1)); });
-  return {at: out, dropped: n - m};
+/** The house's gable walls, where a half storey has windows (none under a hip or flat roof). */
+export function gableWalls(p) {
+  if (!p.halfStorey || p.roofType !== "gable") return [];
+  return p.ridge === "width" ? ["left", "right"] : ["front", "back"];
 }
 
-const WIN_KEY = {front: "winFront", back: "winBack", left: "winLeft", right: "winRight"};
+/**
+ * The floors of a wall that can have windows: [{floor, z (its floor above the ground), h (its height, or null for the
+ * half storey under the roof)}]. A wing's walls have its floors; the house's gables the half storey too.
+ */
+export function wallFloors(p, wall, wings = wingsOf(p).wings) {
+  const id = wingOfWall(wall), w = id && wings.find(x => x.id === id);
+  if (id && !w) return [];
+  const hs = w ? w.hs : floorsOf(p), out = [];
+  let z = p.foundation;
+  hs.forEach((h, floor) => { out.push({floor, z, h}); z += h; });
+  if (!w && gableWalls(p).includes(wall)) out.push({floor: hs.length, z, h: null});
+  return out;
+}
+
+const num = (v, [lo, hi], d) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 
 /**
- * The openings of a house (sanitized settings): [{wall, floor, type: "window" | "door", style, s0, s1, z0, z1}] in metres,
- * s along the wall from its left end seen from outside, z above the ground; and warnings about what had to give way.
+ * The windows list, cleaned: each with every field in range and an id of its own, on one of the house's walls or one
+ * of a wing in `wings` (the cleaned wings); a door on the ground floor.
+ */
+export function cleanOpenings(arr, wings) {
+  if (!Array.isArray(arr)) return [];
+  const ids = new Set(wings.map(w => w.id)), list = arr.filter(q => q && typeof q === "object" && (WALLS.includes(q.wall) || ids.has(wingOfWall(q.wall)))).slice(0, MAX_OPENINGS);
+  const used = new Set(), out = [];
+  for (const q of list) {
+    const type = q.type === "door" ? "door" : "window", r = OPENING_RANGES[type], d = type === "door" ? DOOR_DEFAULT : WINDOW_DEFAULT;
+    const id = Number.isInteger(q.id) && q.id > 0 && !used.has(q.id) ? q.id : 0;
+    if (id) used.add(id);
+    out.push({
+      id, type, wall: q.wall,
+      floor: type === "door" ? 0 : Math.round(num(q.floor, [0, 3], 0)),
+      pos: num(q.pos, [0, 1], 0.5),
+      w: num(q.w, r.w, d.w), h: num(q.h, r.h, d.h),
+      sill: type === "door" ? 0 : num(q.sill, r.sill, d.sill),
+      style: type === "door" ? "plain" : STYLES.includes(q.style) ? q.style : d.style,
+    });
+  }
+  let next = Math.max(0, ...used) + 1;
+  for (const q of out) if (!q.id) q.id = next++;
+  return out;
+}
+
+/** What a window or door is called where the person sees it. */
+export const openingName = q => `${q.type === "door" ? "Door" : "Window"} ${q.id}`;
+
+/**
+ * Where the windows and doors of a house (sanitized settings) go: {openings: [{id, wall, floor, type, style, s0, s1,
+ * z0, z1}] in metres, s along the wall from its left end seen from outside, z above the ground; warnings; problems:
+ * {id: why}}. One that doesn't fit (on a floor its wall hasn't got, behind a wing, over another, out from under the
+ * roof) is left out, and says why; a window too tall for its floor is made lower, a door says so.
  */
 export function layoutOpenings(p) {
-  const frames = wallFrames(p), hs = floorsOf(p), out = [];
-  const {wings, warnings} = wingsOf(p);
-  const floorAt = f => p.foundation + hs.slice(0, f).reduce((a, b) => a + b, 0);
-  // where a wing stands against one of the house's walls, floor by floor: up to its roof (a lower wing leaves the floors over it)
-  const covered = (wall, f) => wings.filter(w => w.wall === wall && floorAt(f) < w.ridge + 0.3).map(w => [w.s0 - 0.1, w.s1 + 0.1]);
-  const blocked = {};
-  if (p.door) {
-    const L = frames[p.doorWall].L, w = Math.min(p.doorW, L - 2 * EDGE);
-    const c = L / 2 + p.doorPos * Math.max(0, L / 2 - w / 2 - EDGE), h = Math.min(p.doorH, hs[0] - ABOVE);
-    const wing = covered(p.doorWall, 0).findIndex(([a, b]) => c - w / 2 < b && a < c + w / 2);
-    if (wing >= 0) warnings.push(`The door is left out: an extension stands against the wall there. Move the door or the extension.`);
-    else {
-      if (h < p.doorH) warnings.push(`The door is lowered to ${h.toFixed(2)} m to fit under the ground floor's ceiling.`);
-      out.push({wall: p.doorWall, floor: 0, type: "door", style: "plain", s0: c - w / 2, s1: c + w / 2, z0: p.foundation, z1: p.foundation + h});
-      blocked[p.doorWall] = [[c - w / 2, c + w / 2]];
+  const frames = wallFrames(p), {wings, warnings: wingWarnings} = wingsOf(p), out = [], warnings = [...wingWarnings], problems = {};
+  const say = (q, msg) => { problems[q.id] = msg; warnings.push(msg); };
+  // where a wing stands against one of the house's walls, up to its roof (a lower wing leaves the floors over it)
+  const covering = (wall, z) => wings.find(w => w.wall === wall && z < w.ridge + 0.3);
+  const tanP = Math.tan(p.roofPitch * Math.PI / 180), top = wallTop(p);
+  // doors first: a window is the one to give way
+  const list = [...p.windows.filter(q => q.type === "door"), ...p.windows.filter(q => q.type !== "door")];
+  for (const q of list) {
+    const name = openingName(q), f = frames[q.wall];
+    if (!f) { say(q, `${name} is left out: its extension isn't built.`); continue; }
+    const fl = wallFloors(p, q.wall, wings).find(x => x.floor === q.floor);
+    if (!fl) { say(q, `${name} is left out: its wall has no floor ${q.floor + 1}.`); continue; }
+    const L = f.L, w = Math.min(q.w, L - 2 * EDGE);
+    if (w < 0.3) { say(q, `${name} is left out: its wall is too short.`); continue; }
+    const c = Math.min(L - EDGE - w / 2, Math.max(EDGE + w / 2, q.pos * L)), s0 = c - w / 2, s1 = c + w / 2;
+    let z0, z1;
+    if (q.type === "door") {
+      const h = Math.min(q.h, fl.h - ABOVE);
+      if (h < q.h) say(q, `${name} is lowered to ${h.toFixed(2)} m to fit under the ground floor's ceiling.`);
+      [z0, z1] = [fl.z, fl.z + h];
+    } else if (fl.h === null) {
+      // the half storey: under the roof's underside over the gable
+      const under = s => top + Math.min(s, L - s) * tanP;
+      [z0, z1] = [fl.z + q.sill, fl.z + q.sill + q.h];
+      if (z1 + ABOVE > Math.min(under(s0), under(s1))) { say(q, `${name} is left out: there is no room for it under the roof.`); continue; }
+    } else {
+      const h = Math.min(q.h, fl.h - q.sill - ABOVE);
+      if (h < 0.3) { say(q, `${name} is left out: its sill is too high for the floor.`); continue; }
+      [z0, z1] = [fl.z + q.sill, fl.z + q.sill + h];
     }
+    const wing = WALLS.includes(q.wall) && covering(q.wall, z0);
+    if (wing && s0 < wing.s1 + 0.1 && wing.s0 - 0.1 < s1) { say(q, `${name} is left out: extension ${wing.id} stands against the wall there.`); continue; }
+    const hit = out.find(o => o.wall === q.wall && o.s0 < s1 + CLEAR && s0 < o.s1 + CLEAR && o.z0 < z1 + CLEAR && z0 < o.z1 + CLEAR);
+    if (hit) { say(q, `${name} is left out: it is over ${openingName(hit).toLowerCase()}.`); continue; }
+    out.push({id: q.id, wall: q.wall, floor: q.floor, type: q.type, style: q.style, s0, s1, z0, z1});
   }
-  // every wall with its windows per floor and its floors: the house's, then each wing's end and sides
-  const rows = WALLS.map(wall => ({wall, n: p[WIN_KEY[wall]], hs, label: `the ${wall} wall`}));
-  for (const w of wings) rows.push(
-    {wall: `w${w.id}End`, n: w.winEnd, hs: w.hs, label: `the end of extension ${w.id}`},
-    {wall: `w${w.id}Left`, n: w.winSide, hs: w.hs, label: `the left side of extension ${w.id}`},
-    {wall: `w${w.id}Right`, n: w.winSide, hs: w.hs, label: `the right side of extension ${w.id}`});
-  for (const {wall, n, hs: whs, label} of rows) {
-    const L = frames[wall].L, w = Math.min(p.winW, L - 2 * EDGE);
-    if (!n || w <= 0) continue;
-    for (let f = 0; f < whs.length; f++) {
-      const h = Math.min(p.winH, whs[f] - p.sill - ABOVE);
-      if (h < 0.3) { warnings.push(`No windows on floor ${f + 1} of ${label}: the sill is too high for the floor.`); continue; }
-      const z0 = floorAt(f) + p.sill, {at, dropped} = spread(n, w, L, [...(f === 0 ? blocked[wall] || [] : []), ...(WALLS.includes(wall) ? covered(wall, f) : [])]);
-      if (dropped) warnings.push(`${dropped} window${dropped > 1 ? "s" : ""} on ${label}, floor ${f + 1}, left out: no room.`);
-      for (const s of at) out.push({wall, floor: f, type: "window", style: p.winStyle, s0: s - w / 2, s1: s + w / 2, z0, z1: z0 + h});
-    }
-  }
-  // A half storey has windows in the gables, as many as on that wall's floors below, where they fit under the roof (and
-  // clear of a wing whose roof reaches up there).
-  if (p.halfStorey && p.roofType === "gable") {
-    const tanP = Math.tan(p.roofPitch * Math.PI / 180), top = wallTop(p), f = hs.length, z0 = floorAt(f) + p.sill;
-    for (const wall of p.ridge === "width" ? ["left", "right"] : ["front", "back"]) {
-      const n = p[WIN_KEY[wall]], L = frames[wall].L, w = Math.min(p.winW, L - 2 * EDGE), gap = w + 0.6;
-      const under = s => top + Math.min(s, L - s) * tanP;   // the roof's underside over the gable
-      const wingsHere = covered(wall, f);
-      let dropped = 0;
-      for (let i = 0; i < n; i++) {
-        const s = L / 2 + (i - (n - 1) / 2) * gap, z1 = z0 + p.winH;
-        if (s - w / 2 < EDGE || z1 + ABOVE > Math.min(under(s - w / 2), under(s + w / 2)) || wingsHere.some(([a, b]) => s - w / 2 < b && a < s + w / 2)) { dropped++; continue; }
-        out.push({wall, floor: f, type: "window", style: p.winStyle, s0: s - w / 2, s1: s + w / 2, z0, z1});
-      }
-      if (dropped) warnings.push(`${dropped} window${dropped > 1 ? "s" : ""} in the ${wall} gable left out: no room under the roof.`);
-    }
-  }
-  return {openings: out, warnings};
+  return {openings: out, warnings, problems};
 }

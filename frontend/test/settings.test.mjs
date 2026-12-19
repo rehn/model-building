@@ -2,9 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sanitize, DEFAULTS, FIELDS, floorsOf, wallTop } from "../src/core/settings.mjs";
 
-test("sanitize: nothing gives the defaults", () => {
-  assert.deepEqual(sanitize(undefined), DEFAULTS);
-  assert.deepEqual(sanitize({}), DEFAULTS);
+test("sanitize: nothing gives the defaults, and the windows and door of the default recipe", () => {
+  for (const s of [undefined, {}]) {
+    const {windows, ...rest} = sanitize(s);
+    assert.deepEqual(rest, DEFAULTS);
+    assert.equal(windows.length, 2 * (2 + 3 + 1 + 1) + 1);
+  }
 });
 
 test("sanitize: numbers are clamped, rounded where whole, and junk falls back to the default", () => {

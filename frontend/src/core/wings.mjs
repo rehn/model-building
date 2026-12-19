@@ -4,7 +4,7 @@
 import { floorsOf, wallTop } from "./settings.mjs";
 
 export const MAX_WINGS = 4;
-export const WING_DEFAULT = {wall: "back", pos: 0.5, width: 5, depth: 4, floors: 0, pitch: 0, winEnd: 1, winSide: 1};
+export const WING_DEFAULT = {wall: "back", pos: 0.5, width: 5, depth: 4, floors: 0, pitch: 0};
 const WALLS = ["front", "back", "left", "right"];
 /** Thickness of the roof as roofShape has it for a pitched roof (m); a wing under the eaves stays this far under them. */
 const ROOF_T = 0.25;
@@ -13,11 +13,17 @@ export const INTO = 0.02;
 
 const clampN = (v, lo, hi, d) => { v = +v; return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
 
-/** The wings list, cleaned: up to MAX_WINGS, each with every field in range, numbered 1, 2 ... */
+/**
+ * The wings list, cleaned: up to MAX_WINGS, each with every field in range and an id of its own, which it keeps (its
+ * windows are on its walls by it: w2End ...).
+ */
 export function cleanWings(arr) {
   if (!Array.isArray(arr)) return [];
-  return arr.filter(w => w && typeof w === "object").slice(0, MAX_WINGS).map((w, i) => ({
-    id: i + 1,
+  const list = arr.filter(w => w && typeof w === "object").slice(0, MAX_WINGS), used = new Set();
+  const ids = list.map(w => (Number.isInteger(w.id) && w.id > 0 && !used.has(w.id) ? (used.add(w.id), w.id) : 0));
+  let next = Math.max(0, ...used) + 1;
+  return list.map((w, i) => ({
+    id: ids[i] || next++,
     wall: WALLS.includes(w.wall) ? w.wall : WING_DEFAULT.wall,
     pos: clampN(w.pos, 0, 1, WING_DEFAULT.pos),
     width: clampN(w.width, 2, 50, WING_DEFAULT.width),
@@ -25,8 +31,6 @@ export function cleanWings(arr) {
     // 0: as many floors as the house; the pitch 0: the house's
     floors: Math.round(clampN(w.floors, 0, 3, 0)),
     pitch: +w.pitch > 0 ? clampN(w.pitch, 5, 60, 0) : 0,
-    winEnd: Math.round(clampN(w.winEnd, 0, 8, WING_DEFAULT.winEnd)),
-    winSide: Math.round(clampN(w.winSide, 0, 8, WING_DEFAULT.winSide)),
   }));
 }
 
@@ -45,16 +49,17 @@ export function mainFrames(p) {
  * The wings as built: {wings: [{id, wall, type, s0, s1, sc, ww, wd, hs, top, pitch, tanW, ridge, dStart, frames, at}],
  * warnings}. s runs along the house's wall, d out of it; at(s, d) is the point in the plan. type is "valley", "eave",
  * "gable" or "flat"; ridge the height of the top of its roof at the house's wall; dStart how far into the house its roof
- * reaches (to the house's ridge for a valley). A wing that can't be built is left out with a warning.
+ * reaches (to the house's ridge for a valley). A wing that can't be built is left out with a warning; problems has
+ * what was said about each wing by its id.
  */
 export function wingsOf(p) {
-  const list = cleanWings(p.wings), frames = mainFrames(p), out = [], warnings = [];
-  if (!list.length) return {wings: out, warnings};
+  const list = cleanWings(p.wings), frames = mainFrames(p), out = [], warnings = [], problems = {};
+  if (!list.length) return {wings: out, warnings, problems};
   const tanP = Math.tan(p.roofPitch * Math.PI / 180), o = p.overhang, top = wallTop(p), F = p.foundation;
   const ridgeX = p.roofType === "hip" ? p.width >= p.depth : p.ridge === "width";
   const span = ridgeX ? p.depth : p.width, Lr = ridgeX ? p.width : p.depth, eave = top - o * tanP;
   for (const w of list) {
-    const m = frames[w.wall], name = `Extension ${w.id}`;
+    const m = frames[w.wall], name = `Extension ${w.id}`, say = msg => { warnings.push(msg); problems[w.id] = msg; };
     const hs = floorsOf(p).slice(0, w.floors > 0 ? Math.min(w.floors, p.floors) : p.floors);
     const topW = F + hs.reduce((a, b) => a + b, 0), pitch = w.pitch || p.roofPitch, tanW = Math.tan(pitch * Math.PI / 180);
     const alongRidge = (Math.abs(m.u[0]) > 0.5) === ridgeX;
@@ -70,7 +75,7 @@ export function wingsOf(p) {
     } else if (p.roofType === "gable") {
       type = "gable";
       hl = span / 2 - ROOF_T / tanP - 0.05;
-    } else { warnings.push(`${name} is left out: on a hip roof an extension goes on a long side.`); continue; }
+    } else { say(`${name} is left out: on a hip roof an extension goes on a long side.`); continue; }
     hl = Math.min(hl, m.L / 2 - 0.3);
     let ww = Math.min(w.width, 2 * hl, maxW);
     if (type === "gable") {
@@ -81,8 +86,8 @@ export function wingsOf(p) {
       };
       while (ww >= 2 && !fits(m.L / 2, ww)) ww -= 0.1;
     }
-    if (ww < 2) { warnings.push(`${name} is left out: there isn't room for it on that wall (make the house bigger, the extension lower or the overhang smaller).`); continue; }
-    if (ww < w.width - 1e-9) warnings.push(`${name} is narrowed to ${ww.toFixed(2)} m to fit.`);
+    if (ww < 2) { say(`${name} is left out: there isn't room for it on that wall (make the house bigger, the extension lower or the overhang smaller).`); continue; }
+    if (ww < w.width - 1e-9) say(`${name} is narrowed to ${ww.toFixed(2)} m to fit.`);
     const cmax = hl - ww / 2, c = Math.min(cmax, Math.max(-cmax, (w.pos - 0.5) * m.L));
     const sc = m.L / 2 + c, s0 = sc - ww / 2, s1 = sc + ww / 2, wd = w.depth;
     const at = (s, d) => [m.o[0] + m.u[0] * s + m.n[0] * d, m.o[1] + m.u[1] * s + m.n[1] * d];
@@ -90,10 +95,10 @@ export function wingsOf(p) {
     const a = at(s0, 0), b = at(s1, wd), rect = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
     // one whose eaves would touch another wing's is left out (two on one wall too close, two meeting at a corner)
     const g = 2 * o + 0.05, clash = out.find(q => q.rect[0] - g < rect[2] && rect[0] - g < q.rect[2] && q.rect[1] - g < rect[3] && rect[1] - g < q.rect[3]);
-    if (clash) { warnings.push(`${name} is left out: it is too close to extension ${clash.id} (their eaves would touch).`); continue; }
+    if (clash) { say(`${name} is left out: it is too close to extension ${clash.id} (their eaves would touch).`); continue; }
     const ridge = type === "flat" ? topW : topW + ww / 2 * tanW;
     out.push({
-      id, wall: w.wall, type, s0, s1, sc, ww, wd, hs, top: topW, pitch, tanW, ridge, dStart, rect, at, m, winEnd: w.winEnd, winSide: w.winSide,
+      id, wall: w.wall, type, s0, s1, sc, ww, wd, hs, top: topW, pitch, tanW, ridge, dStart, rect, at, m,
       frames: {
         [`w${id}End`]: {o: at(s0, wd), u: m.u, n: m.n, L: ww},
         [`w${id}Left`]: {o: at(s0, 0), u: m.n, n: neg(m.u), L: wd},
@@ -101,5 +106,5 @@ export function wingsOf(p) {
       },
     });
   }
-  return {wings: out, warnings};
+  return {wings: out, warnings, problems};
 }

@@ -56,9 +56,11 @@ test("windows: on a wing's end and sides, and none on the house's wall behind it
 });
 
 test("a door behind a wing is left out, with a warning", () => {
-  const {openings, warnings} = layoutOpenings(sanitize({doorWall: "back", wings: [{wall: "back", pos: 0.5}]}));
+  const p = sanitize({wings: [{wall: "back", pos: 0.5}], windows: [{type: "door", wall: "back", pos: 0.5}]});
+  const {openings, warnings, problems} = layoutOpenings(p);
   assert.ok(!openings.some(q => q.type === "door"));
-  assert.match(warnings.join(" "), /door is left out/);
+  assert.match(problems[1], /Door 1 is left out: extension 1 stands against the wall/);
+  assert.ok(warnings.includes(problems[1]));
 });
 
 const SHAPES = {

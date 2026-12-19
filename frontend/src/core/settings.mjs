@@ -1,4 +1,6 @@
 import { cleanWings } from "./wings.mjs";
+import { cleanOpenings } from "./openings.mjs";
+import { fromRecipe } from "./recipe.mjs";
 
 // The house's settings. Names, defaults and ranges follow building-creator-fs25 (model.mjs DEFAULTS and SCHEMA),
 // so its presets and saves can be copied over.
@@ -11,13 +13,12 @@ export const DEFAULTS = {
   roofTilt: 0, tiltHigh: "back",
   // the chimney, on the ridge (chimneyPos -1 to 1 along it, 0 in the middle), chimneyH above the roof
   chimney: true, chimneyPos: 0.44, chimneyW: 0.6, chimneyH: 0.8,
-  // (window counts per wall and floor, size and door as building-creator-fs25's recipe fields; openings.mjs lays them out)
-  winFront: 2, winBack: 3, winLeft: 1, winRight: 1, winW: 1.0, winH: 1.25, sill: 0.85, winStyle: "two",
-  door: true, doorWall: "front", doorPos: 0, doorW: 1.0, doorH: 2.1,
   // solid (an ornament: windows are recesses) or hollow (to light: a shell, windows are holes); shell in print mm
   body: "solid", shell: 2.0,
   // extensions on the walls (wings.mjs cleans them)
   wings: [],
+  // (the windows and doors, each an object, are not here: a house without them gets those of building-creator-fs25's
+  // recipe fields, recipe.mjs)
 };
 
 /** Numbers: [min, max]; `zero`: 0 is allowed below min and means "as the ground floor". */
@@ -41,27 +42,18 @@ export const FIELDS = {
   chimneyW: {min: 0.4, max: 1.2},
   chimneyH: {min: 0.3, max: 2},
   ridge: {options: ["width", "depth"]},
-  winFront: {min: 0, max: 8, int: true},
-  winBack: {min: 0, max: 8, int: true},
-  winLeft: {min: 0, max: 8, int: true},
-  winRight: {min: 0, max: 8, int: true},
-  winW: {min: 0.4, max: 2.5},
-  winH: {min: 0.4, max: 2.4},
-  sill: {min: 0.2, max: 2},
-  winStyle: {options: ["single", "two", "six"]},
-  door: {bool: true},
-  doorWall: {options: ["front", "back", "left", "right"]},
-  doorPos: {min: -1, max: 1},
-  doorW: {min: 0.7, max: 6},
-  doorH: {min: 1.8, max: 5},
   body: {options: ["solid", "hollow"]},
   shell: {min: 1.2, max: 5},
 };
 
-/** Settings as the core uses them: every field present and in range, unknown keys dropped. */
+/**
+ * Settings as the core uses them: every field present and in range, unknown keys dropped. A house saved before
+ * windows and doors were objects (no `windows` list) gets them from its window counts (recipe.mjs).
+ */
 export function sanitize(obj) {
   const p = sanitizeFields(obj);
   p.wings = cleanWings(obj && obj.wings);
+  p.windows = Array.isArray(obj && obj.windows) ? cleanOpenings(obj.windows, p.wings) : cleanOpenings(fromRecipe(p, obj), p.wings);
   return p;
 }
 

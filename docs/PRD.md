@@ -41,7 +41,7 @@ We copy its parameter model, layout rules and Go backend into this repo, but not
 | Dormers and porches | `DTYPES` frontespis, gable, shed; `PORCH_OPTIONS` canopy or porch with posts | Take; posts get a minimum thickness |
 | Extensions | `p.wings`, up to 4 (L, T, U, Z); `layout.mjs wingsOf()` decides valley, eave, gable annex or flat | Take the rules; build each wing as a solid and union it |
 | Openings | Windows and doors in wall coordinates (s along, t up, d out); styles in `openings.mjs` | Take the coordinates; draw openings as recesses with frames, not holes |
-| Input format | `sanitize()` accepts a short "recipe" (`winFront: 2`, `doorWall`...) and expands it | Take: it makes presets and tests short |
+| Input format | `sanitize()` accepts a short "recipe" (`winFront: 2`, `doorWall`...) and expands it | Take: it makes presets and tests short, and houses saved before windows were objects open as they were |
 | Architecture | Pure core with no DOM, tested with `node --test`; one module per building kind; three.js preview | Take the same split, and copy the Go API (accounts, invites, projects in SQLite or Postgres) |
 | Export | `buildObj()` writes OBJ from the render mesh | Replace with a CSG solid and binary STL |
 | Leave out | Interior, game objects, textures, i3d, mods, photo and OSM generators | — |
@@ -69,10 +69,11 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F3 | Foundation/plinth height (0 to 1.2 m), stepped out from the wall | MVP |
 | F4 | Roof: gable, hip, flat or lean-to (a flat roof tilted up to 30°, rising towards a chosen wall); pitch 5 to 60°, ridge direction, overhang 0 to 1.2 m with a printable eave thickness | MVP |
 | F5 | Chimney: place along the ridge, width and height above the roof; a part of its own (to paint), printed on its cap, its foot shaped to the roof it is glued to | MVP |
-| F6 | Windows per wall and floor, spread along the wall clear of the door (count, width, height, sill, panes), gable windows in a half storey where they fit; one door with its wall, place and size | MVP |
-| F20 | Moving and sizing single windows and adding more doors | Later |
+| F6 | Windows and doors are objects of their own (building-creator-fs25's `windows` list), each with its wall (the house's or an extension's), floor, place along the wall, width, height, sill and panes; as many doors as wanted, on the ground floor; gable windows in a half storey where they fit under the roof. One that doesn't fit (behind an extension, over another, on a floor the wall hasn't got) is left out and says why. A house saved with window counts per wall (the recipe fields) gets them as objects where they used to be spread | MVP |
+| F20 | The structure tree: the house, its floors, their walls and on each wall its windows, doors and extensions (an extension with its own floors and walls), as building-creator-fs25's; choose one to change it below the tree, add a window, door or extension on a wall, duplicate and remove; a warning sign on what is left out | MVP |
+| F23 | Moving windows, doors and extensions by dragging them in the tree; keyboard shortcuts | Later |
 | F7 | Windows and doors are inserts printed apart, to paint or print in another colour, one STL per kind and size with how many to print in its name. A window insert (frame, sill, glazing bars) prints on its front, a door insert (frame and leaf) on its back. The wall has an opening the size of the insert plus a fit (default 0.2 mm each side, a printer setting): a recess in a solid body, a hole in a hollow one with a rebate inside each window for a clear sheet | MVP |
-| F8 | Extensions: up to 4 wings on the house's walls (L, T, U, Z), each with its wall, place, width, depth, floors, pitch and windows on its end and sides; its roof meets the house's in a valley, runs up under the eaves when lower, is an annex under a gable, or flat under a flat roof (building-creator-fs25's `wingsOf()` rules); each roof face a flat part | MVP |
+| F8 | Extensions: up to 4 wings on the house's walls (L, T, U, Z), each with its wall, place, width, depth, floors and pitch, and windows and doors on its end and sides (F6); its roof meets the house's in a valley, runs up under the eaves when lower, is an annex under a gable, or flat under a flat roof (building-creator-fs25's `wingsOf()` rules); each roof face a flat part | MVP |
 | F22 | Wings on wings, a half storey in a wing, and floor heights of its own | Later |
 | F9 | Presets: at least 4 (villa 1½-plan, red farmhouse, bungalow with hip roof, garage) | MVP |
 | F10 | Live 3D preview with orbit, and a print-scale size readout in mm | MVP |
