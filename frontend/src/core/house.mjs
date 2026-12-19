@@ -1,8 +1,9 @@
 // The house as closed solids (manifold-3d). Metres while building, z up, x along the front wall (the front is -y),
 // origin at the centre of the footprint on the ground; printModel and printParts scale to print millimetres.
 import { sanitize, wallTop } from "./settings.mjs";
-import { layoutOpenings, wallFrames } from "./openings.mjs";
+import { layoutOpenings, wallFrames, wingOfWall } from "./openings.mjs";
 import { wingsOf, INTO } from "./wings.mjs";
+import { reliefOf, reliefDepth, claddingWarnings } from "./cladding.mjs";
 
 /** How far the plinth stands out from the walls (as building-creator-fs25's PLINTH_OUT). */
 export const PLINTH_OUT = 0.06;
@@ -25,6 +26,8 @@ export const SUPPORT_RIB_MM = 0.8, SUPPORT_PITCH_MM = 4, SUPPORT_GAP_MM = 0.2;
 const MIN_PANE = 0.03;
 /** How much lower a wing's eaves (or flat roof) are than the house's at the same height (m): 0.06 mm at 1:87. */
 const LOWER = 0.005;
+/** How far under the roof's underside the facade's relief stops (m): 0.1 mm at 1:87. */
+const UNDER_ROOF = 0.01;
 /** A component smaller than this (m³, a cube of 0.1 mm at full scale) is a sliver left by cutting, not a part. */
 const SLIVER = 1e-12;
 /** How far the roof slab of a house in one piece reaches down into the body (m): 0.02 mm at 1:87. */
@@ -96,7 +99,8 @@ export function roofShape(p, top, scale) {
 function volumes(M, p, scale, fit, supports, keep) {
   const {Manifold} = M;
   const box = (x0, y0, z0, x1, y1, z1) => keep(Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0]));
-  const W = p.width / 2, D = p.depth / 2, top = wallTop(p), e = p.shell * scale / 1000;
+  // (a hollow wall with relief is thicker by its depth, so it is still the shell's thickness in the grooves)
+  const W = p.width / 2, D = p.depth / 2, top = wallTop(p), e = p.shell * scale / 1000 + reliefDepth(p, scale);
   // (at small scales the roof is thickened so its edges still print: roofShape)
   const roof = roofShape(p, top, scale);
   const outer = keep(Manifold.hull(roof.points));
@@ -125,6 +129,8 @@ function volumes(M, p, scale, fit, supports, keep) {
   let body = keep(Manifold.union(parts));
   // hollow: a shell open at the base and the top (no ceiling inside that would need support); the roof rests on the wall tops
   if (p.body === "hollow") body = keep(body.subtract(keep(Manifold.union(inner))));
+  const relief = reliefCuts(M, p, scale, fit, roof, keep);
+  if (relief) body = keep(body.subtract(relief));
   const cut = openingCuts(M, p, scale, fit, keep);
   if (cut.length) body = keep(body.subtract(keep(Manifold.union(cut))));
   const ribs = supports ? openingSupports(M, p, scale, fit, keep) : [];
@@ -193,9 +199,61 @@ function roofSlabs(M, v, body, sink, keep) {
   return {main, wings};
 }
 
+/**
+ * The facade's relief as one solid to cut from the walls (null when no wall has any): each wall's grooves (cladding.mjs)
+ * from the relief's depth inside the wall's face to past it, kept to the wall's part between its corner boards, out
+ * of where an extension stands against it, and out from under the inserts' flanges round the openings.
+ */
+function reliefCuts(M, p, scale, fit, roof, keep) {
+  if (!reliefDepth(p, scale)) return null;
+  const {Manifold, CrossSection} = M, dep = reliefDepth(p, scale), out = dep * 0.5, frames = wallFrames(p), cuts = [];
+  // (a groove's side in the plane of an opening's would leave edges an STL can't close; under the flange it isn't seen)
+  const z = insertSizes(p, scale, fit), m = z.lip + 0.005, openings = layoutOpenings(p).openings, built = wingsOf(p).wings;
+  // The roof's underside along a wall (s along it): the relief stops a little under it, in the wall's plane. (Ending in
+  // the underside, a groove leaves edges an STL can't close when the roof is cut from the body; ending under the eaves
+  // short of the face, a hollow inside the wall.)
+  const underside = (wall, f) => {
+    const id = wingOfWall(wall), w = id && built.find(x => x.id === id);
+    if (!w) return s => roof.surface(f.o[0] + f.u[0] * s, f.o[1] + f.u[1] * s) - roof.tv;
+    const low = w.top - LOWER;
+    return wall.endsWith("End") && w.type !== "flat" ? s => low + (w.ww / 2 - Math.abs(s - w.ww / 2)) * w.tanW : () => low;
+  };
+  // (sampled: the underside along a wall is a tent, so the line between samples is under it)
+  const capLine = {};
+  for (const [wall, f] of Object.entries(frames)) { const under = underside(wall, f); capLine[wall] = Array.from({length: 65}, (_, i) => f.L * (64 - i) / 64).map(s => [s, under(s) - UNDER_ROOF]); }
+  const walls = reliefOf(p, scale, wall => Math.max(...capLine[wall].map(([, z]) => z)));
+  const rect = ([s0, z0, s1, z1]) => keep(CrossSection.square([s1 - s0, z1 - z0]).translate([s0, z0]));
+  for (const {wall, a, b, bands, keepOut: byWings} of walls) {
+    const {o, u, n} = frames[wall];
+    const cap = keep(new CrossSection([[[0, -1], [frames[wall].L, -1], ...capLine[wall]]]));
+    const keepOut = [...byWings, ...openings.filter(q => q.wall === wall).map(q => [q.s0 - m, q.z0 - m - (q.type === "window" ? z.sillH : 0), q.s1 + m, q.z1 + m])];
+    // (wall coordinates: x along it, y up, z out of it from the relief's bottom; the matrix is column-major)
+    const place = x => keep(x.transform([u[0], u[1], 0, 0, 0, 0, 1, 0, n[0], n[1], 0, 0, o[0] - n[0] * dep, o[1] - n[1] * dep, 0, 1]));
+    for (const band of bands) {
+      let room = keep(rect([a, band.z0, b, band.z1]).intersect(cap));
+      if (keepOut.length) room = keep(room.subtract(keep(CrossSection.union(keepOut.map(rect)))));
+      if (room.isEmpty()) continue;
+      if (band.rects.length) {
+        const grooves = keep(keep(CrossSection.union(band.rects.map(rect))).intersect(room));
+        if (!grooves.isEmpty()) cuts.push(place(keep(grooves.extrude(dep + out))));
+      }
+      if (band.vees.length) {
+        // a V groove: its point at the relief's depth, as wide as w at the face (and wider past it); longer than the
+        // band, so only the room ends it (two ends in one plane leave edges an STL can't close)
+        const t = dep + out, wide = w => w * t / dep / 2;
+        const vees = band.vees.map(({along, at, w}) => keep(Manifold.hull(along === "s"
+          ? [a - 1, b + 1].flatMap(s => [[s, at, 0], [s, at - wide(w), t], [s, at + wide(w), t]])
+          : [band.z0 - 1, band.z1 + 1].flatMap(z => [[at, z, 0], [at - wide(w), z, t], [at + wide(w), z, t]]))));
+        cuts.push(place(keep(keep(Manifold.union(vees)).intersect(keep(room.extrude(t + 1).translate([0, 0, -0.5]))))));
+      }
+    }
+  }
+  return cuts.length ? keep(Manifold.union(cuts)) : null;
+}
+
 /** Sizes of the window and door inserts at this scale (m), and the fit between an insert and its opening. */
 function insertSizes(p, scale, fit) {
-  const mm = x => x * scale / 1000, e = mm(p.shell), hollow = p.body === "hollow";
+  const mm = x => x * scale / 1000, e = mm(p.shell) + reliefDepth(p, scale), hollow = p.body === "hollow";
   const rd = Math.min(mm(REBATE_MM), e - mm(MIN_FEATURE_MM));
   const c = mm(fit), fw = Math.max(FRAME, mm(MIN_FEATURE_MM)), ft = Math.max(RELIEF, mm(MIN_FEATURE_MM));
   return {
@@ -337,7 +395,7 @@ function chimneySolid(M, p, roof, outer, sink, keep) {
 
 /** What the house has to leave out or change at this scale, for the person to know before printing. */
 export function houseWarnings(settings, {scale = DEFAULT_SCALE} = {}) {
-  const p = sanitize(settings), {openings, warnings} = layoutOpenings(p), out = [...warnings];
+  const p = sanitize(settings), {openings, warnings} = layoutOpenings(p), out = [...warnings, ...claddingWarnings(p, scale)];
   if (BAR * 1000 / scale < MIN_RELIEF_MM && openings.some(q => q.type === "window" && q.style !== "single"))
     out.push(`Glazing bars are left out at 1:${scale}: they would be thinner than ${MIN_RELIEF_MM} mm.`);
   return out;
