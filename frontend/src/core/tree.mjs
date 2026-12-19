@@ -182,3 +182,12 @@ export function wallChoices(p) {
 
 /** The floors of a wall, [[floor, name]], for choosing one. */
 export const floorChoices = (p, wall) => wallFloors(p, wall).map(fl => [fl.floor, floorName(fl)]);
+
+/**
+ * Boxes round the extensions in the preview, in print mm at 1:scale ([{key, min, max}]): to click one there, and to
+ * show the one chosen. From the ground to the top of its roof, over its walls.
+ */
+export function wingBoxes(p, scale) {
+  const k = 1000 / scale;
+  return wingsOf(p).wings.map(w => ({key: `wing:${w.id}`, min: [w.rect[0] * k, w.rect[1] * k, 0], max: [w.rect[2] * k, w.rect[3] * k, (w.ridge + 0.3) * k]}));
+}
