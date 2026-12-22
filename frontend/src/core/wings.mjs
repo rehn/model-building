@@ -1,11 +1,11 @@
 // Extensions (wings) on the house's walls: L, T, U and Z shaped houses. Settings and rules from building-creator-fs25's
 // layout.mjs wingsOf: a wing on an eave wall meets the roof in a valley (or, lower, runs up under the eaves), one on a
 // gable wall is an annex under the gable, and under a flat roof it has a flat roof. Wings stand on the house only.
-import { floorsOf, wallTop, CLADDINGS, SPLITS } from "./settings.mjs";
+import { floorsOf, wallTop, CLADDINGS, SPLITS, ROOFINGS } from "./settings.mjs";
 
 export const MAX_WINGS = 4;
-// (its cladding "" and its split height 0: the house's)
-export const WING_DEFAULT = {wall: "back", pos: 0.5, width: 5, depth: 4, floors: 0, pitch: 0, wallCladding: "", lowerCladding: "", wallSplit: "", splitHeight: 0};
+// (its cladding and roof covering "" and its split height 0: the house's)
+export const WING_DEFAULT = {wall: "back", pos: 0.5, width: 5, depth: 4, floors: 0, pitch: 0, wallCladding: "", lowerCladding: "", wallSplit: "", splitHeight: 0, roofMaterial: ""};
 const WALLS = ["front", "back", "left", "right"];
 /** Thickness of the roof as roofShape has it for a pitched roof (m); a wing under the eaves stays this far under them. */
 const ROOF_T = 0.25;
@@ -36,6 +36,7 @@ export function cleanWings(arr) {
     lowerCladding: CLADDINGS.includes(w.lowerCladding) ? w.lowerCladding : "",
     wallSplit: SPLITS.includes(w.wallSplit) ? w.wallSplit : "",
     splitHeight: +w.splitHeight > 0 ? clampN(w.splitHeight, 0.5, 10, 0) : 0,
+    roofMaterial: ROOFINGS.includes(w.roofMaterial) ? w.roofMaterial : "",
   }));
 }
 
@@ -103,7 +104,7 @@ export function wingsOf(p) {
     if (clash) { say(`${name} is left out: it is too close to extension ${clash.id} (their eaves would touch).`); continue; }
     const ridge = type === "flat" ? topW : topW + ww / 2 * tanW;
     out.push({
-      id, wall: w.wall, type, s0, s1, sc, ww, wd, hs, top: topW, pitch, tanW, ridge, dStart, rect, at, m,
+      id, wall: w.wall, type, roofMaterial: w.roofMaterial, s0, s1, sc, ww, wd, hs, top: topW, pitch, tanW, ridge, dStart, rect, at, m,
       frames: {
         [`w${id}End`]: {o: at(s0, wd), u: m.u, n: m.n, L: ww},
         [`w${id}Left`]: {o: at(s0, 0), u: m.n, n: neg(m.u), L: wd},

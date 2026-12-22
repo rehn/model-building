@@ -1,6 +1,7 @@
 // The editor's controls for each setting (the ranges are the core's, src/core/settings.mjs).
 import { FIELDS } from "@/core/settings.mjs";
 import { CLADDINGS, CLADDING_NAMES } from "@/core/cladding.mjs";
+import { ROOFINGS, ROOFING_NAMES } from "@/core/roofing.mjs";
 
 type Settings = Record<string, unknown>;
 export type Control =
@@ -11,6 +12,8 @@ export type Control =
 
 /** The claddings, [value, name], for choosing one. */
 export const CLADDING_OPTIONS: [string, string][] = (CLADDINGS as string[]).map(c => [c, (CLADDING_NAMES as Record<string, string>)[c]]);
+/** The roof coverings, [value, name]. */
+export const ROOFING_OPTIONS: [string, string][] = (ROOFINGS as string[]).map(c => [c, (ROOFING_NAMES as Record<string, string>)[c]]);
 
 export const SECTIONS: { title: string; controls: Control[] }[] = [
   { title: "Size", controls: [
@@ -33,6 +36,7 @@ export const SECTIONS: { title: string; controls: Control[] }[] = [
     { k: "roofTilt", label: "Tilt (0: flat, more: a lean-to)", kind: "range", step: 1, unit: "°", when: p => p.roofType === "flat" },
     { k: "tiltHigh", label: "Highest side", kind: "choice", options: [["front", "Front"], ["back", "Back"], ["left", "Left"], ["right", "Right"]], when: p => p.roofType === "flat" && Number(p.roofTilt) > 0 },
     { k: "overhang", label: "Overhang", kind: "range", step: 0.05, unit: " m" },
+    { k: "roofMaterial", label: "Covering (a flat roof is never tiled)", kind: "select", options: ROOFING_OPTIONS },
   ] },
   { title: "Chimney", controls: [
     { k: "chimney", label: "A chimney", kind: "check" },
@@ -47,7 +51,7 @@ export const SECTIONS: { title: string; controls: Control[] }[] = [
     { k: "lowerCladding", label: "Lower part's cladding", kind: "select", options: CLADDING_OPTIONS, when: p => p.wallSplit !== "one" },
     { k: "panelSpacing", label: "Board width", kind: "range", step: 0.005, unit: " m" },
     { k: "battenWidth", label: "Batten width", kind: "range", step: 0.005, unit: " m" },
-    { k: "reliefDepth", label: "Relief depth in the print", kind: "range", step: 0.05, unit: " mm" },
+    { k: "reliefDepth", label: "Relief depth in the print (walls and roof)", kind: "range", step: 0.05, unit: " mm" },
   ] },
   { title: "Body", controls: [
     { k: "body", label: "Body", kind: "choice", options: [["solid", "Solid (ornament)"], ["hollow", "Hollow (to light)"]] },

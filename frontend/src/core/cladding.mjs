@@ -20,6 +20,11 @@ const JOINT = 0.02;
 const COURSE = 0.075, BRICK = 0.26, BRICK_JOINT = 0.01;
 /** Corrugated sheet metal: the pitch of its waves (m). */
 const WAVE = 0.076;
+/**
+ * Added to the edges of what is left smooth (m): the grooves are on round measures (the plinth, board widths), and so
+ * would those edges be; a V groove's point along such an edge leaves edges an STL can't close.
+ */
+const ODD = 0.0037;
 /** How far over the plinth's top the relief begins (m). */
 const ABOVE_PLINTH = 0.01;
 /** The smooth band where the lower cladding meets the upper (a drip board), m; at least two nozzle widths. */
@@ -75,7 +80,7 @@ export function reliefOf(p, scale, topOf) {
   for (const [wall, f] of Object.entries(frames)) {
     const a = cb, b = f.L - cb, top = topOf ? topOf(wall) : high;
     if (b - a < min) continue;
-    const keepOut = WALLS.includes(wall) ? wings.filter(w => w.wall === wall).map(w => [w.s0 - p.overhang - cb, -1, w.s1 + p.overhang + cb, w.ridge + 0.5]) : [];
+    const keepOut = WALLS.includes(wall) ? wings.filter(w => w.wall === wall).map(w => [w.s0 - p.overhang - cb - ODD, -1, w.s1 + p.overhang + cb + ODD, w.ridge + 0.5 + ODD]) : [];
     const list = bands(p, wall, top).filter(x => x.kind !== "plaster").map(x => ({...x, ...pattern(p, x.kind, a, b, x.z0, x.z1, min)}));
     if (list.length) out.push({wall, a, b, bands: list, keepOut});
   }

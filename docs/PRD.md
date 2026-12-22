@@ -111,7 +111,7 @@ Facades and roof get a texture built as relief in the solid, so it shows on the 
 - Texture size is adjustable (board width, batten width, tile course), with the ranges from building-creator-fs25 (`panelSpacing`, `battenWidth`).
 - Relief depth 0.2 to 1.0 mm in print, default 0.4 mm. Grooves and ridges narrower than 0.4 mm are widened or left out, with a warning that names the texture.
 - Window and door openings cut through the relief; the inserts' frames sit on top of it, and the relief stops under their flanges. Corners get a smooth corner board (at least 0.1 m, and the relief's depth and 0.8 mm in print), so relief from two walls never meets. The relief also stops a little over the plinth, a little under the roof's underside, and where an extension stands against a wall (with its roof's overhang).
-- Roof relief is on the upper side only; courses and seams run square to the eave, and the eave and gable edges stay smooth.
+- Roof relief is on the upper side only; tile courses run along the eave and step down the slope, seams and waves run down the slope, and the eave, verge, ridge and hip edges stay smooth (at least 0.1 m, and the relief's depth and 0.8 mm in print), as do where an extension's roof meets the house's and round the chimney. The covering is building-creator-fs25's `roofMaterial` (tiles, metal, seamed, corrugated, plain), the house's or an extension's own; a flat roof or lean-to is never tiled. A roof without a covering is plain.
 - The preview shows the same relief geometry as the export.
 
 ## Non-functional requirements
