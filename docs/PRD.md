@@ -79,7 +79,8 @@ Must-haves are marked MVP; the rest follow in later milestones.
 | F10 | Live 3D preview with orbit, and a print-scale size readout in mm | MVP |
 | F11 | Export binary STL in mm at 1:87 (H0) by default, or a custom scale | MVP |
 | F12 | Invite-only accounts as in building-creator-fs25; houses saved per account as one JSON document each, autosaved about a second after each change; JSON file import and export | MVP |
-| F13 | Dormers (frontespis, gable, shed) and porches or canopies with posts | Later |
+| F13 | Dormers (frontespis, gable, shed) as building-creator-fs25's `dormers` (type, slope, place, width, wall height, setback, and their windows by count, width and height), on a gable or hip roof's long slopes; built into the body, which still prints standing, their roofs flat parts like a wing's, with the house's cladding and covering in relief; in a hollow body their walls stand on the ground inside the house, open to it behind, and the roof is open under them. One that doesn't fit is left out and says why | MVP |
+| F24 | Porches or canopies with posts at a door, each a part of its own | Later |
 | F14 | Surface textures in relief on facades and roof (see Surface textures below): the facades in M5's first step, the roofs in its second | MVP |
 | F15 | Export in parts that print without support: the body (walls, plinth, attic) standing, and one slab per roof face (2 for gable, 4 for hip) lying on its underside, outside up; the whole house in one piece as an option | MVP |
 | F19 | Build plate size (x × y mm) chosen in the settings, default 220 × 220; a part larger than the plate is warned about | MVP |
@@ -164,4 +165,4 @@ Each milestone ends with something you can print; the order puts the riskiest pa
 4. **M3 Openings and lighting.** Hollow body option; windows and doors as recesses in a solid body and as through-holes with a glazing rebate in a hollow one; auto-spread; minimum-feature checks with warnings. Test print one lit house.
 5. **M4 Extensions.** In two steps: flat and lean-to roofs and the chimney; then wings with valley and eave joins.
 6. **M5 Surface textures.** Relief on facades and roof, lower/upper split, per-wall override, test prints of each texture at 1:87.
-7. **M6 Detail.** Dormers, porches (each a part of its own), 3MF.
+7. **M6 Detail.** In three pull requests: dormers (F13), then porches and canopies (F24, each a part of its own), then 3MF (F17).

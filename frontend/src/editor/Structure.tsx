@@ -32,7 +32,7 @@ function CladdingSelect({ label, value, inherit, set }: { label: string; value: 
 const SIDES: [string, string][] = [["front", "Front"], ["back", "Back"], ["left", "Left"], ["right", "Right"]];
 const STYLE_NAMES: Record<string, string> = { single: "One", two: "Two", six: "Six" };
 
-function Range({ label, value, min, max, step, unit, zero, shown, set }: { label: string; value: number; min: number; max: number; step: number; unit: string; zero?: string; shown?: string; set: (v: number) => void }) {
+export function Range({ label, value, min, max, step, unit, zero, shown, set }: { label: string; value: number; min: number; max: number; step: number; unit: string; zero?: string; shown?: string; set: (v: number) => void }) {
   return (
     <label className="field"><span>{label}</span>
       <output>{zero && value === 0 ? zero : shown ?? value.toFixed(step < 1 ? (step < 0.1 ? 2 : 1) : 0) + unit}</output>

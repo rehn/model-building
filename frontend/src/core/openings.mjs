@@ -2,6 +2,7 @@
 // them, and where they go on the walls. Pure, no geometry library.
 import { floorsOf, wallTop } from "./settings.mjs";
 import { mainFrames, wingsOf } from "./wings.mjs";
+import { dormersOf } from "./dormers.mjs";
 
 export const WALLS = ["front", "back", "left", "right"];
 /** Nearest an opening comes to a corner (m). */
@@ -23,12 +24,14 @@ export const OPENING_RANGES = {
 export const STYLES = ["single", "two", "six"];
 
 /**
- * Each wall seen from outside, the house's and its wings' (w1End, w1Left, w1Right ...): o = its left end at the ground
- * on the outer face, u = along it to the right, n = out of the house, L = length (m). The front is -y.
+ * Each wall seen from outside, the house's, its wings' (w1End, w1Left, w1Right ...) and its dormers' (d1 its front,
+ * d1Left, d1Right its cheeks): o = its left end at the ground on the outer face, u = along it to the right, n = out of
+ * the house, L = length (m). The front is -y.
  */
 export function wallFrames(p) {
   const out = mainFrames(p);
   for (const w of wingsOf(p).wings) Object.assign(out, w.frames);
+  for (const d of dormersOf(p).dormers) Object.assign(out, d.frames);
   return out;
 }
 
@@ -89,7 +92,7 @@ export const openingName = q => `${q.type === "door" ? "Door" : "Window"} ${q.id
 
 /**
  * Where the windows and doors of a house (sanitized settings) go: {openings: [{id, wall, floor, type, style, s0, s1,
- * z0, z1}] in metres, s along the wall from its left end seen from outside, z above the ground; warnings; problems:
+ * z0, z1}] in metres (a dormer's windows last, their ids "d1-1" ...), s along the wall from its left end seen from outside, z above the ground; warnings; problems:
  * {id: why}}. One that doesn't fit (on a floor its wall hasn't got, behind a wing, over another, out from under the
  * roof) is left out, and says why; a window too tall for its floor is made lower, a door says so.
  */
@@ -130,5 +133,7 @@ export function layoutOpenings(p) {
     if (hit) { say(q, `${name} is left out: it is over ${openingName(hit).toLowerCase()}.`); continue; }
     out.push({id: q.id, wall: q.wall, floor: q.floor, type: q.type, style: q.style, s0, s1, z0, z1});
   }
+  // the dormers' windows, spread along their front walls by their own settings (dormers.mjs)
+  for (const d of dormersOf(p).dormers) out.push(...d.windows);
   return {openings: out, warnings, problems};
 }

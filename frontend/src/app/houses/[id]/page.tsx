@@ -1,5 +1,5 @@
 "use client";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import JSZip from "jszip";
 import { api, ApiError, type House } from "@/lib/api";
@@ -8,6 +8,7 @@ import { printerOf, SCALES, type Printer } from "@/lib/printer";
 import { SECTIONS, rangeOf, type Control } from "@/editor/fields";
 import { Preview, type PreviewHandle, type PreviewMesh } from "@/editor/Preview";
 import { Structure } from "@/editor/Structure";
+import { Dormers } from "@/editor/Dormers";
 import { sanitize } from "@/core/settings.mjs";
 import { fitsBed, houseWarnings } from "@/core/house.mjs";
 import { buildPreview, buildParts, buildStl } from "@/editor/builder";
@@ -193,10 +194,13 @@ export default function EditorPage({ params }: { params: Promise<{ id: string }>
           <aside className="ed-panel">
             <Structure p={p} patch={patch} chosen={chosen} setChosen={setChosen} />
             {SECTIONS.map(s => (
-              <section key={s.title}>
-                <h3>{s.title}</h3>
-                {s.controls.map(c => <Field key={c.k} c={c} p={p} set={set} />)}
-              </section>
+              <Fragment key={s.title}>
+                <section>
+                  <h3>{s.title}</h3>
+                  {s.controls.map(c => <Field key={c.k} c={c} p={p} set={set} />)}
+                </section>
+                {s.title === "Roof" && <section><h3>Dormers</h3><Dormers p={p} set={list => set("dormers", list)} /></section>}
+              </Fragment>
             ))}
             <section>
               <h3>Print</h3>
