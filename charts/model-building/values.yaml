@@ -1,0 +1,78 @@
+# House models: a Next.js web app (the only part exposed) and a Go API behind it, which keeps the accounts and houses.
+
+# The address people open, without a trailing slash, e.g. https://hus.example.se.
+# Leave empty to use the httpRoute's or the ingress's host (https when its TLS is on).
+publicUrl: ""
+
+# This email can sign up without an invite and becomes the admin.
+adminEmail: ""
+
+image:
+  registry: docker.io
+  pullPolicy: IfNotPresent
+  api:
+    repository: rehn/model-building-api
+    tag: ""          # default: the chart's appVersion
+  web:
+    repository: rehn/model-building-web
+    tag: ""          # default: the chart's appVersion
+imagePullSecrets: []
+
+database:
+  # sqlite (default): one file on a PVC, one API pod.
+  # postgres: your own Postgres server, given by url or existingSecret.
+  type: sqlite
+
+  sqlite:
+    persistence:
+      size: 1Gi
+      storageClass: ""        # "" = the cluster's default
+      accessModes: [ReadWriteOnce]
+      existingClaim: ""       # use this PVC instead of creating one
+      keep: true              # keep the PVC (and so every house) when the release is uninstalled
+
+  postgres:
+    # url ends up in a Secret; or put it in your own Secret.
+    url: ""                   # postgres://user:password@host:5432/house?sslmode=require
+    existingSecret: ""
+    existingSecretKey: DATABASE_URL
+
+api:
+  # Must be 1 with SQLite. With Postgres you can run more.
+  replicas: 1
+  # Use X-Forwarded-For for rate limiting. Safe because only the web app can reach the API.
+  trustProxy: true
+  resources: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+web:
+  replicas: 1
+  resources: {}
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+service:
+  type: ClusterIP
+  port: 3000
+
+# Gateway API: an HTTPRoute that attaches to a Gateway you already have. Use this or the ingress below.
+httpRoute:
+  enabled: false
+  hostnames: []             # e.g. [hus.example.se]
+  parentRefs: []            # the Gateway: e.g. [{name: gateway, namespace: gateway-system, sectionName: https}]
+  annotations: {}
+  tls: false                # set true if the Gateway serves this host over https (for the default publicUrl)
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: ""                  # e.g. hus.example.se
+  tls:
+    enabled: false
+    secretName: ""          # e.g. made by cert-manager through an annotation above

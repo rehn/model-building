@@ -1,0 +1,20 @@
+House models is installed.
+
+Open {{ include "mb.publicUrl" . }}
+{{- if not (or .Values.httpRoute.enabled .Values.ingress.enabled) }}
+(No httpRoute or ingress: put the {{ include "mb.fullname" . }}-web service behind your ingress or proxy, or try it with
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "mb.fullname" . }}-web 3000:{{ .Values.service.port }}
+ and publicUrl=http://localhost:3000.)
+{{- end }}
+
+{{- if .Values.adminEmail }}
+Sign up with {{ .Values.adminEmail }} to make the admin account; the admin invites everybody else.
+{{- else }}
+adminEmail is not set, so nobody can create the first account. Set it with --set adminEmail=you@example.se.
+{{- end }}
+
+Database: {{ if eq .Values.database.type "sqlite" -}}
+SQLite in the PVC {{ default (printf "%s-data" (include "mb.fullname" .)) .Values.database.sqlite.persistence.existingClaim }}{{ if .Values.database.sqlite.persistence.keep }} (kept on uninstall){{ end }}.
+{{- else -}}
+your own Postgres server.
+{{- end }}

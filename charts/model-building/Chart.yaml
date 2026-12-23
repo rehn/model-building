@@ -1,0 +1,14 @@
+apiVersion: v2
+name: model-building
+description: Build a parametric house exterior in the browser and export it as a printable STL.
+type: application
+# Released charts get the release version for both (see .github/workflows/ci.yml).
+version: 0.0.0-dev
+appVersion: "latest"
+home: https://github.com/rehn/model-building
+sources:
+  - https://github.com/rehn/model-building
+keywords:
+  - 3d-printing
+  - stl
+  - model-railway
