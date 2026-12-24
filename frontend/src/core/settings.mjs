@@ -1,6 +1,7 @@
 import { cleanWings } from "./wings.mjs";
 import { cleanOpenings } from "./openings.mjs";
 import { fromRecipe } from "./recipe.mjs";
+import { cleanDormers } from "./dormers.mjs";
 
 // The house's settings. Names, defaults and ranges follow building-creator-fs25 (model.mjs DEFAULTS and SCHEMA),
 // so its presets and saves can be copied over.
@@ -30,6 +31,8 @@ export const DEFAULTS = {
   wallStyles: {},
   // extensions on the walls (wings.mjs cleans them)
   wings: [],
+  // dormers on the roof's slopes (dormers.mjs cleans them)
+  dormers: [],
   // (the windows and doors, each an object, are not here: a house without them gets those of building-creator-fs25's
   // recipe fields, recipe.mjs)
 };
@@ -75,6 +78,7 @@ export function sanitize(obj) {
   const p = sanitizeFields(obj);
   p.wings = cleanWings(obj && obj.wings);
   p.wallStyles = cleanWallStyles(obj && obj.wallStyles, p.wings);
+  p.dormers = cleanDormers(obj && obj.dormers);
   p.windows = Array.isArray(obj && obj.windows) ? cleanOpenings(obj.windows, p.wings) : cleanOpenings(fromRecipe(p, obj), p.wings);
   return p;
 }
@@ -115,4 +119,13 @@ export function floorsOf(p) {
 /** Height of the top of the walls above the ground (m): plinth, full floors and the knee wall of a half storey. */
 export function wallTop(p) {
   return p.foundation + floorsOf(p).reduce((a, b) => a + b, 0) + (p.halfStorey ? p.kneeWall : 0);
+}
+
+/** Where the chimney stands in the plan: {x, y, w (half its width)}, or null without one. On the ridge, chimneyPos
+ * along it; on a flat roof along the front. */
+export function chimneyPlace(p) {
+  if (!p.chimney) return null;
+  const w = p.chimneyW / 2, alongX = p.roofType === "flat" ? true : p.roofType === "hip" ? p.width >= p.depth : p.ridge === "width";
+  const half = (alongX ? p.width : p.depth) / 2 - w - 0.3, at = Math.max(0, half) * p.chimneyPos;
+  return alongX ? {x: at, y: 0, w} : {x: 0, y: at, w};
 }

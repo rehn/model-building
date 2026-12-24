@@ -1,10 +1,11 @@
 // The house as closed solids (manifold-3d). Metres while building, z up, x along the front wall (the front is -y),
 // origin at the centre of the footprint on the ground; printModel and printParts scale to print millimetres.
-import { sanitize, wallTop } from "./settings.mjs";
+import { sanitize, wallTop, chimneyPlace } from "./settings.mjs";
 import { layoutOpenings, wallFrames, wingOfWall } from "./openings.mjs";
 import { wingsOf, INTO } from "./wings.mjs";
 import { reliefOf, reliefDepth, claddingWarnings } from "./cladding.mjs";
 import { roofingOf, roofPattern, roofEdge, roofingWarnings } from "./roofing.mjs";
+import { dormersOf, dormerOfWall } from "./dormers.mjs";
 
 /** How far the plinth stands out from the walls (as building-creator-fs25's PLINTH_OUT). */
 export const PLINTH_OUT = 0.06;
@@ -27,8 +28,8 @@ export const SUPPORT_RIB_MM = 0.8, SUPPORT_PITCH_MM = 4, SUPPORT_GAP_MM = 0.2;
 const MIN_PANE = 0.03;
 /** How much lower a wing's eaves (or flat roof) are than the house's at the same height (m): 0.06 mm at 1:87. */
 const LOWER = 0.005;
-/** How far under the roof's underside the facade's relief stops (m): 0.1 mm at 1:87. */
-const UNDER_ROOF = 0.01;
+/** How far under the roof's underside the facade's relief stops, and over the roof a dormer's wall stands on (m): 0.1 mm at 1:87. */
+const UNDER_ROOF = 0.01, ABOVE_ROOF = 0.01;
 /** A component smaller than this (m³, a cube of 0.1 mm at full scale) is a sliver left by cutting, not a part. */
 const SLIVER = 1e-12;
 /** How far the roof slab of a house in one piece reaches down into the body (m): 0.02 mm at 1:87. */
@@ -132,9 +133,19 @@ function volumes(M, p, scale, fit, supports, keep) {
     // hollow: its inside opens into the house's, through the house's wall
     inner.push(wb(w.s0 + e, w.s1 - e, -e - 0.01, w.wd - e, -1, Math.max(zTop, roof.zTop) + 1));
   }
+  // the dormers: everything under their roofs, within their walls, as the house's attic is
+  const dormers = dormersOf(p).dormers.map(d => dormerRoof(M, d, roof, keep));
+  for (const r of dormers) parts.push(r.block);
   let body = keep(Manifold.union(parts));
-  // hollow: a shell open at the base and the top (no ceiling inside that would need support); the roof rests on the wall tops
-  if (p.body === "hollow") body = keep(body.subtract(keep(Manifold.union(inner))));
+  // hollow: a shell open at the base and the top (no ceiling inside that would need support); the roof rests on the wall tops.
+  // A dormer's front wall and cheeks stand on the ground inside the house, the only way they print without support; it is
+  // open to the house behind them.
+  if (p.body === "hollow") {
+    let hollow = keep(Manifold.union(inner));
+    const walls = dormers.map(r => r.walls(e)).filter(Boolean);
+    if (walls.length) hollow = keep(hollow.subtract(keep(Manifold.union(walls))));
+    body = keep(body.subtract(hollow));
+  }
   const relief = reliefCuts(M, p, scale, fit, roof, keep);
   if (relief) body = keep(body.subtract(relief));
   const cut = openingCuts(M, p, scale, fit, keep);
@@ -142,7 +153,29 @@ function volumes(M, p, scale, fit, supports, keep) {
   const ribs = supports ? openingSupports(M, p, scale, fit, keep) : [];
   if (ribs.length) body = keep(Manifold.union([body, ...ribs]));
   const inset = box(-W + INTO, -D + INTO, 0, W - INTO, D - INTO, roof.zTop + 1);
-  return {roof, outer, under, column, inset, body, wings, roofRelief: roofReliefs(M, p, scale, roof, wings, keep)};
+  return {roof, outer, under, column, inset, body, wings, dormers, roofRelief: roofReliefs(M, p, scale, roof, wings, dormers, keep)};
+}
+
+/**
+ * A dormer's roof and what it is cut into the house by (dormers.mjs lays it out): its outer volume and under it (its
+ * roof as thick straight up as the house's, so the two meet in one line), its block (everything under its roof's
+ * underside within its walls, from the ground), the hole it makes in the house's roof (`sink` smaller, so the roof
+ * reaches into it in the house in one piece), its walls in a hollow body (a shell `e` thick) and its faces as parts.
+ */
+function dormerRoof(M, d, roof, keep) {
+  const {Manifold, CrossSection} = M, tv = roof.tv, points = d.points(tv), zTop = Math.max(...points.map(q => q[2]));
+  const poly = pts => keep(new CrossSection([pts], "NonZero"));
+  const prism = cs => keep(keep(cs.extrude(zTop + 2)).translate([0, 0, -1]));
+  const outer = keep(Manifold.hull(points)), low = d.points(tv, -tv), under = keep(Manifold.hull(low));
+  const down = keep(Manifold.hull(low.flatMap(([x, y, z]) => [[x, y, z], [x, y, -1]])));
+  const column = keep(Manifold.hull(d.column.flatMap(([x, y]) => [[x, y, 0], [x, y, zTop + 1]])));
+  return {
+    d, outer, under, tv, zTop, block: keep(down.intersect(column)),
+    hole: sink => prism(sink ? keep(poly(d.hole).offset(-sink, "Miter")) : poly(d.hole)),
+    // (a little outside its block, so no face of what is hollowed out lies in one of the block's)
+    walls: e => { const ring = keep(keep(poly(d.walls).offset(OVERLAP, "Miter")).subtract(poly(d.inside(e)))); return ring.isEmpty() ? null : prism(ring); },
+    faces: d.faces.map(f => ({...f, angle: d.pitch})),
+  };
 }
 
 /**
@@ -195,7 +228,13 @@ function roofSlabs(M, v, body, sink, keep) {
   // (the house's attic as it cuts a wing's roof stops INTO inside its walls: ending in the walls' plane, it would leave
   // the wing's roof touching the wall there instead of reaching into it)
   const houseSlab = keep(v.outer.subtract(v.under)), houseAttic = keep(down(v.under).intersect(v.inset));
-  const main = keep(v.outer.subtract(keep(Manifold.union([down(v.under), ...wingUnder]))));
+  const main = keep(v.outer.subtract(keep(Manifold.union([down(v.under), ...wingUnder, ...v.dormers.map(r => r.hole(sink))]))));
+  // A dormer's roof where it is over the house's (or, in one piece, reaching into it, but not into the attic)
+  const dormers = v.dormers.map((r, i) => {
+    let slab = keep(r.outer.subtract(keep(Manifold.union([down(r.under), sink ? houseAttic : keep(v.outer.subtract(r.hole(0)))]))));
+    if (v.roofRelief.dormers[i]) slab = keep(slab.subtract(v.roofRelief.dormers[i]));
+    return {r, slab};
+  });
   const wings = v.wings.map((r, i) => {
     let slab = keep(r.outer.subtract(keep(Manifold.union([down(r.under), houseAttic]))));
     // (as parts it is cut by the house's slab and the body, which it would otherwise overlap)
@@ -203,7 +242,7 @@ function roofSlabs(M, v, body, sink, keep) {
     if (v.roofRelief.wings[i]) slab = keep(slab.subtract(v.roofRelief.wings[i]));
     return {r, slab};
   });
-  return {main: v.roofRelief.main ? keep(main.subtract(v.roofRelief.main)) : main, wings};
+  return {main: v.roofRelief.main ? keep(main.subtract(v.roofRelief.main)) : main, wings, dormers};
 }
 
 /**
@@ -215,24 +254,38 @@ function reliefCuts(M, p, scale, fit, roof, keep) {
   if (!reliefDepth(p, scale)) return null;
   const {Manifold, CrossSection} = M, dep = reliefDepth(p, scale), out = dep * 0.5, frames = wallFrames(p), cuts = [];
   // (a groove's side in the plane of an opening's would leave edges an STL can't close; under the flange it isn't seen)
-  const z = insertSizes(p, scale, fit), m = z.lip + 0.005, openings = layoutOpenings(p).openings, built = wingsOf(p).wings;
+  const z = insertSizes(p, scale, fit), m = z.lip + 0.005, openings = layoutOpenings(p).openings, built = wingsOf(p).wings, dormers = dormersOf(p).dormers;
   // The roof's underside along a wall (s along it): the relief stops a little under it, in the wall's plane. (Ending in
   // the underside, a groove leaves edges an STL can't close when the roof is cut from the body; ending under the eaves
   // short of the face, a hollow inside the wall.)
   const underside = (wall, f) => {
-    const id = wingOfWall(wall), w = id && built.find(x => x.id === id);
+    const id = wingOfWall(wall), w = id && built.find(x => x.id === id), dm = dormers.find(x => x.id === dormerOfWall(wall));
+    if (dm) return s => dm.under(...dm.local([f.o[0] + f.u[0] * s, f.o[1] + f.u[1] * s]));
     if (!w) return s => roof.surface(f.o[0] + f.u[0] * s, f.o[1] + f.u[1] * s) - roof.tv;
     const low = w.top - LOWER;
     return wall.endsWith("End") && w.type !== "flat" ? s => low + (w.ww / 2 - Math.abs(s - w.ww / 2)) * w.tanW : () => low;
   };
+  // A dormer's wall stands on the house's roof (a frontespis's front wall on the eave wall): its relief starts a little
+  // over it. Other walls' from the ground (bands keeps them over the plinth).
+  const floor = (wall, f) => {
+    const dm = dormers.find(x => x.id === dormerOfWall(wall));
+    if (!dm) return null;
+    const front = wall === `d${dm.id}` && dm.frontFloor !== null;
+    return s => (front ? dm.frontFloor : roof.surface(f.o[0] + f.u[0] * s, f.o[1] + f.u[1] * s)) + ABOVE_ROOF;
+  };
   // (sampled: the underside along a wall is a tent, so the line between samples is under it)
-  const capLine = {};
-  for (const [wall, f] of Object.entries(frames)) { const under = underside(wall, f); capLine[wall] = Array.from({length: 65}, (_, i) => f.L * (64 - i) / 64).map(s => [s, under(s) - UNDER_ROOF]); }
+  const capLine = {}, floorLine = {}, samples = f => Array.from({length: 65}, (_, i) => f.L * i / 64);
+  for (const [wall, f] of Object.entries(frames)) {
+    const under = underside(wall, f), on = floor(wall, f);
+    capLine[wall] = samples(f).reverse().map(s => [s, under(s) - UNDER_ROOF]);
+    floorLine[wall] = on ? samples(f).map(s => [s, on(s)]) : [[0, -1], [f.L, -1]];
+  }
   const walls = reliefOf(p, scale, wall => Math.max(...capLine[wall].map(([, z]) => z)));
   const rect = ([s0, z0, s1, z1]) => keep(CrossSection.square([s1 - s0, z1 - z0]).translate([s0, z0]));
   for (const {wall, a, b, bands, keepOut: byWings} of walls) {
     const {o, u, n} = frames[wall];
-    const cap = keep(new CrossSection([[[0, -1], [frames[wall].L, -1], ...capLine[wall]]]));
+    // (where a dormer's cheek goes under the roof its floor is over its cap: that part of the outline winds the other way, and is left out)
+    const cap = keep(new CrossSection([[...floorLine[wall], ...capLine[wall]]]));
     const keepOut = [...byWings, ...openings.filter(q => q.wall === wall).map(q => [q.s0 - m, q.z0 - m - (q.type === "window" ? z.sillH : 0), q.s1 + m, q.z1 + m])];
     // (wall coordinates: x along it, y up, z out of it from the relief's bottom; the matrix is column-major)
     const place = x => keep(x.transform([u[0], u[1], 0, 0, 0, 0, 1, 0, n[0], n[1], 0, 0, o[0] - n[0] * dep, o[1] - n[1] * dep, 0, 1]));
@@ -284,11 +337,12 @@ function grooves(M, room, {rects = [], vees = [], wedges = []}, dep, keep) {
 
 /**
  * The roof coverings' relief (roofing.mjs) as solids to cut from the roof slabs: {main, wings: [one per wing in
- * v.wings]}, each null without relief. Each face's pattern is laid in its plane, kept off its edges (eaves, verges,
- * ridge, hips), off where a wing's roof meets the house's, and off from under the chimney.
+ * v.wings], dormers: [one per dormer]}, each null without relief. Each face's pattern is laid in its plane, kept off
+ * its edges (eaves, verges, ridge, hips), off where a wing's or a dormer's roof meets the house's, and off from under
+ * the chimney. A dormer's roof has the house's covering.
  */
-function roofReliefs(M, p, scale, roof, wings, keep) {
-  const {Manifold, CrossSection} = M, dep = p.reliefDepth * scale / 1000, edge = roofEdge(p, scale), none = {main: null, wings: wings.map(() => null)};
+function roofReliefs(M, p, scale, roof, wings, dormers, keep) {
+  const {Manifold, CrossSection} = M, dep = p.reliefDepth * scale / 1000, edge = roofEdge(p, scale), none = {main: null, wings: wings.map(() => null), dormers: dormers.map(() => null)};
   const kinds = [roofingOf(p), ...wings.map(r => roofingOf(p, r.w))];
   if (kinds.every(k => k === "plain")) return none;
   // (either way round: a face's region and a wing's are clockwise in the plan as often as not)
@@ -311,7 +365,7 @@ function roofReliefs(M, p, scale, roof, wings, keep) {
     if (!sx && !sy) [sx, sy] = [0, -1];
     return z - Math.tan(face.angle * Math.PI / 180) * -(sx * x + sy * y);
   };
-  const cuts = {main: null, wings: []};
+  const cuts = {main: null, wings: [], dormers: dormers.map(() => null)};
   // the house's roof: its outline, less where wings' valleys meet it and the chimney stands
   if (kinds[0] !== "plain") {
     const xs = roof.points.map(q => q[0]), ys = roof.points.map(q => q[1]);
@@ -326,6 +380,7 @@ function roofReliefs(M, p, scale, roof, wings, keep) {
     }
     const ch = chimneyPlace(p);
     if (ch) { const h = ch.w + CAP_OUT + edge; off.push(poly([[ch.x - h, ch.y - h], [ch.x + h, ch.y - h], [ch.x + h, ch.y + h], [ch.x - h, ch.y + h]])); }
+    for (const {d} of dormers) off.push(keep(poly(d.roof).offset(edge, "Miter")));
     if (off.length) outline = keep(outline.subtract(keep(CrossSection.union(off))));
     const list = [];
     for (const face of roof.faces) {
@@ -349,6 +404,15 @@ function roofReliefs(M, p, scale, roof, wings, keep) {
       if (m) list.push(m);
     }
     if (list.length) cuts.wings[i] = keep(Manifold.union(list));
+  });
+  // a dormer's roof: the house's covering, each face kept off its edges and where it meets the house's roof
+  if (kinds[0] !== "plain") dormers.forEach(({d, tv, faces}, i) => {
+    const list = [];
+    for (const f of faces) {
+      const pt = d.at(...f.at), m = faceCut(kinds[0], f, planeAt(f, pt, d.under(...f.at) + tv), poly(f.region));
+      if (m) list.push(m);
+    }
+    if (list.length) cuts.dormers[i] = keep(Manifold.union(list));
   });
   return cuts;
 }
@@ -482,14 +546,6 @@ const CAP_OUT = 0.06, CAP_H = 0.1;
  * The chimney, standing on the roof (its foot shaped to the roof's top), or null without one. On the ridge, chimneyPos
  * along it; on a flat roof along the front. `sink` lets it reach into the roof (the house in one piece).
  */
-/** Where the chimney stands in the plan: {x, y, w (half its width)}, or null without one. */
-function chimneyPlace(p) {
-  if (!p.chimney) return null;
-  const w = p.chimneyW / 2, alongX = p.roofType === "flat" ? true : p.roofType === "hip" ? p.width >= p.depth : p.ridge === "width";
-  const half = (alongX ? p.width : p.depth) / 2 - w - 0.3, at = Math.max(0, half) * p.chimneyPos;
-  return alongX ? {x: at, y: 0, w} : {x: 0, y: at, w};
-}
-
 function chimneySolid(M, p, roof, outer, sink, keep) {
   if (!p.chimney) return null;
   const {Manifold} = M, {x: cx, y: cy, w} = chimneyPlace(p);
@@ -502,7 +558,7 @@ function chimneySolid(M, p, roof, outer, sink, keep) {
 
 /** What the house has to leave out or change at this scale, for the person to know before printing. */
 export function houseWarnings(settings, {scale = DEFAULT_SCALE} = {}) {
-  const p = sanitize(settings), {openings, warnings} = layoutOpenings(p), out = [...warnings, ...claddingWarnings(p, scale), ...roofingWarnings(p, wingsOf(p).wings, scale)];
+  const p = sanitize(settings), {openings, warnings} = layoutOpenings(p), out = [...warnings, ...dormersOf(p).warnings, ...claddingWarnings(p, scale), ...roofingWarnings(p, wingsOf(p).wings, scale)];
   if (BAR * 1000 / scale < MIN_RELIEF_MM && openings.some(q => q.type === "window" && q.style !== "single"))
     out.push(`Glazing bars are left out at 1:${scale}: they would be thinner than ${MIN_RELIEF_MM} mm.`);
   return out;
@@ -532,7 +588,7 @@ export function houseSolid(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FI
   // OVERLAP into the body: resting exactly on it, the union may keep them as solids touching, which an STL can't.
   const slabs = roofSlabs(M, v, v.body, OVERLAP, keep);
   const chim = chimney ? chimneySolid(M, p, v.roof, v.outer, OVERLAP, keep) : null;
-  const solid = keep(M.Manifold.union([v.body, slabs.main, ...slabs.wings.map(x => x.slab), ...(chim ? [chim] : [])]));
+  const solid = keep(M.Manifold.union([v.body, slabs.main, ...slabs.wings.map(x => x.slab), ...slabs.dormers.map(x => x.slab), ...(chim ? [chim] : [])]));
   const clean = withoutSlivers(M, solid);
   deleteAll(tmp);
   return clean;
@@ -597,7 +653,7 @@ export function printParts(M, settings, {scale = DEFAULT_SCALE, fit = DEFAULT_FI
   const parts = [{name: "body", solid: body}];
   const slabs = roofSlabs(M, v, body, 0, keep);
   const zTop = Math.max(roof.zTop, ...v.wings.map(r => r.zTop));
-  const faces = [...roof.faces.map(f => ({f, slab: slabs.main})), ...slabs.wings.flatMap(({r, slab}) => r.faces.map(f => ({f, slab})))];
+  const faces = [...roof.faces.map(f => ({f, slab: slabs.main})), ...[...slabs.wings, ...slabs.dormers].flatMap(({r, slab}) => r.faces.map(f => ({f, slab})))];
   for (const {f, slab} of faces) {
     const prism = keep(Manifold.hull(f.poly.flatMap(([x, y]) => [[x, y, -1], [x, y, zTop + 1]])));
     const piece = keep(slab.intersect(prism));
